@@ -44,24 +44,61 @@ A domain és a HTTPS a kiválasztott tárhelyen állítható be. A `page.tsx` f�
 
 ## Adatbázis és tesztfiók
 
-A second_chef könyvtárban másold a .env.example fájlt .env.local néven, és állítsd be:
+A second_chef könyvtárban másold a .env.example fájlt .env néven, és állítsd be (a .env.local is működik; ha mindkettő megvan, a .env.local értékei az erősebbek):
 
 - DATABASE_URL: PostgreSQL-kapcsolat a futó alkalmazásnak.
 - DIRECT_URL: közvetlen kapcsolat a külön adatbázis-frissítő parancsnak (opcionális).
-- TEST_USER_ID=1: egy létező tesztfiók azonosítója. A kliens nem választhat másik fiókot.
+- TEST_USER_ID=1: egy létező tesztfiók azonosítója. Ennek kamráját és profilját látják a be nem jelentkezett látogatók.
+- GUEST_CAN_EDIT (opcionális): `1` esetén a vendégek is szerkeszthetik a közös tesztfiók kamráját és profilját (például bemutatóhoz). Alapértelmezés szerint a mentéshez bejelentkezés kell, ahogy a specifikáció előírja.
+- SESSION_SECRET: legalább 32 véletlen karakter, ez írja alá a bejelentkezési sütit. Ha üres, a szerver minden induláskor újat készít, ezért újraindításkor mindenki kijelentkezik.
 
-A jelenlegi adatbázist a dokumentacio/database/sqlDump.sql alapján hozták létre. A régi Prisma-migráció ettől eltérő User táblát ír le. Ezen az adatbázison ne futtass resetet vagy a régi migrációs láncot. Az új opcionális mezők adatvesztés nélküli hozzáadása, majd a kliens frissítése:
+### Új, üres adatbázis
 
 ```sh
-node scripts/apply-recommendation-migration.cjs
+npm run db:setup
+```
+
+A `scripts/setup-db.cjs` előbb a `dokumentacio/database/sqlDump.sql` sémáját, majd a `seed.sql` demóadatait tölti be. Ha a táblák már léteznek, a sémát kihagyja. A seed minden táblát kiürít, ezért csak akkor fut le, ha még nincs fiók; ha mégis kell, a `--reset-data` kapcsoló kényszeríti (`node scripts/setup-db.cjs --reset-data`). Ez minden adatot töröl.
+
+### Meglévő, régebbi adatbázis frissítése
+
+A régi Prisma-migráció a mostanitól eltérő User táblát ír le. Ezen az adatbázison ne futtass resetet vagy a régi migrációs láncot. A frissítés adatvesztés nélkül megy:
+
+```sh
+npm run db:migrate
 npx prisma generate
 npm run build
 npm start
 ```
 
-A frissítő tranzakcióban csak a fiok.makrocelok és huto.mennyiseg/egyseg/kategoria mezőket adja hozzá. Ismét futtatható; részben eltérő séma esetén megáll. A Prisma migrációs előzményének későbbi rendezéséhez külön baseline szükséges. Az automatikus build nem módosít adatbázist.
+- `apply-recommendation-migration.cjs`: hozzáadja a fiok.makrocelok és a huto.mennyiseg/egyseg/kategoria mezőket.
+- `apply-account-migration.cjs`: a fiok.id oszlopot automatikus (identity) azonosítóvá alakítja, a számlálót a legnagyobb meglévő azonosítóhoz igazítja, és egyedi indexet tesz a kisbetűsített e-mail-címre. Ha kis- és nagybetűtől függetlenül azonos e-mail-címet talál, kiírja az érintett fiókazonosítókat, és nem változtat semmit.
+- `apply-saved-items-migration.cjs`: létrehozza a `kedvenc` és a `bevasarlo_tetel` táblát (fiókhoz kötött kedvencek és bevásárlólista). Fiók törlésekor ezek sorai is törlődnek.
 
-Minden látogató a beállított közös tesztfiók kamráját és profilját szerkeszti; ezt a felület is jelzi. Ez a mód belső bemutatóhoz készült. Nyilvános többfelhasználós használathoz a TEST_USER_ID helyett hitelesített munkamenetből kell venni az azonosítót.
+Mindhárom szkript tranzakcióban fut, ismét futtatható, részben eltérő séma esetén megáll. A friss `sqlDump.sql` már mindhárom változást tartalmazza. A Prisma migrációs előzményének későbbi rendezéséhez külön baseline szükséges. Az automatikus build nem módosít adatbázist.
+
+Az `npm run check:deployment` csak olvas: ellenőrzi a kapcsolatot, a szükséges oszlopokat, a fiókazonosító-számlálót és az e-mail-indexet, a tesztfiókot és a recepteket.
+
+## Bejelentkezés és regisztráció
+
+A fejléc „Belépés” gombja a `#account` nézetet nyitja, ahol bejelentkezés és regisztráció fül van.
+
+- POST /api/chef/auth/register: `{ email, password }`. Az e-mail kisbetűsítve kerül a `fiok` táblába, a jelszó bcrypt-hash-ként (12-es költség). A jelszó legalább 10 karakter, benne betű és szám, legfeljebb 72 bájt, és nem lehet gyakori, kiszivárgott jelszó (pl. `Jelszo12345`, `Budapest2024`). Ezt az `app/lib/password-rules.ts` ellenőrzi helyben, a jelszó nem kerül külső szolgáltatáshoz; ugyanez a modul adja a regisztrációs űrlap szabályait is. Foglalt e-mail-címre hibát ad; két egyszerre beküldött regisztrációnál is csak az egyik sikerülhet, ezt a `lower(email)` egyedi index garantálja. Az azonosítót az adatbázis adja (identity oszlop). Az új fiók üres kamrával és alapértelmezett makrócélokkal indul.
+- POST /api/chef/auth/login: sikeres belépéskor `sc_session` sütit állít be (HttpOnly, SameSite=Lax, HTTPS-en Secure, 30 napig érvényes). A süti a fiók azonosítóját, a lejáratot és egy HMAC-SHA256 aláírást tartalmaz; szerveroldali munkamenet-tábla nincs. Ismeretlen e-mail-cím és hibás jelszó esetén ugyanaz az üzenet jön. Öt sikertelen próbálkozás után 15 percig zárolja az adott IP-cím és e-mail párost (memóriában, újraindításkor törlődik).
+- POST /api/chef/auth/logout: törli a sütit.
+
+Bejelentkezett látogatónál a GET /api/chef, a kamra- és a profilmentés a saját fiókot használja, a válasz `account` mezője pedig az e-mail-címet tartalmazza. Be nem jelentkezett látogatók a TEST_USER_ID közös fiókját látják, de nem menthetnek: a kamra- és profilmentés 401-es választ ad (`{ error, signIn: true }`), a felület pedig a Kamra és a Profil nézetben belépésre hív. A `GUEST_CAN_EDIT=1` ezt feloldja; a GET /api/chef `guestCanEdit` mezője jelzi, melyik mód él.
+
+### Kedvencek és bevásárlólista
+
+Bejelentkezett felhasználónál a GET /api/chef `saved` mezője tartalmazza a kedvenc receptek azonosítóit és a bevásárlólistát; vendégnél ez `null`, és mindkettő a böngészőben (localStorage) tárolódik. Minden végpont bejelentkezést kér (401), és csak a saját fiók sorait látja és módosítja.
+
+- POST / DELETE /api/chef/favorites: `{ recipeId }`, ismételt mentés nem hiba.
+- POST /api/chef/shopping: `{ items: [{ name, qty, source }] }` (1–50 tétel, fiókonként legfeljebb 300), a létrehozott tételeket adja vissza.
+- PATCH /api/chef/shopping: `{ id, bought }`. DELETE: `{ id }` egy tételt, `{ bought: true }` az összes megvettet törli.
+- POST /api/chef/saved/import: `{ favorites, shopping }`. Belépéskor ezzel kerül át a böngészőben gyűjtött lista a fiókba; ismeretlen recepteket és a listán már nyitottként szereplő tételeket kihagyja.
+
+A seed négy demófiókjának (pl. kovacs.anna@example.hu) jelszava: `SecondChef2027`. Csak bemutatóhoz; éles adatbázisban cseréld le.
 
 ## Ajánlás és mentés
 
@@ -73,12 +110,12 @@ A PATCH /api/chef/profile menti a kategóriát, allergéneket és makrócélokat
 
 A recept-alapanyag összekötő tábla nem tartalmaz szükséges mennyiséget vagy egységet, ezért ezeknél „Nincs megadva” jelenik meg. Az alapanyag-egyezés a jelenlétet jelzi, nem a megfelelő mennyiséget. Az elkészítési lépések és a tápértékek a recept JSON mezőiből jönnek; hiányzó tápértékből nem lesz kitalált nulla. Hiányzó képnél helyettesítő grafika jelenik meg.
 
-A kedvencek és a bevásárlólista továbbra is böngészőben tárolódnak. A kedvencek nézete is tiszteletben tartja a profil allergénkizárásait.
+A kedvencek nézete is tiszteletben tartja a profil allergénkizárásait.
 
 ## Ellenőrzés
 
 ```sh
-node --import tsx --test tests/recommendations.test.ts
+npm test
 npx tsc --noEmit
 npm run build
 ```

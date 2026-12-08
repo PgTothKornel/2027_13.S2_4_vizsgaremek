@@ -5,7 +5,11 @@
     "dev": "next dev --turbopack --hostname 0.0.0.0",
     "start": "next start --hostname 0.0.0.0",
     "postinstall": "prisma generate",
-    "prebuild": "prisma generate"
+    "prebuild": "prisma generate",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "db:setup": "node scripts/setup-db.cjs",
+    "db:migrate": "node scripts/apply-recommendation-migration.cjs && node scripts/apply-account-migration.cjs && node scripts/apply-saved-items-migration.cjs && node scripts/apply-pantry-details-migration.cjs",
+    "check:deployment": "node scripts/check-deployment.cjs"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",

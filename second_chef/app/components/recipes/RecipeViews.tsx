@@ -1,8 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import type { Recipe } from '@/app/lib/demo-data';
+import { findPhoto, photoFor } from "@/app/lib/issue-data";
 import { useChef } from "../SecondChefProvider";
 import RecipeCard from "./RecipeCard";
+import { EmptyState, IssueStrip, ViewOpener } from "../app/Editorial";
 
 const filters = [
   ["all", "Neked ajánljuk"],
@@ -10,12 +13,17 @@ const filters = [
   ["high-protein", "Magas fehérje"],
 ];
 
+const fallbackDiscover = photoFor("Tenger gyümölcsei paella");
+const fallbackFavorites = photoFor("Tiramisu");
+
 export function DiscoverView() {
-  const { filter, setFilter, search, setSearch, recipes, data, loading, error } = useChef();
+  const { filter, setFilter, search, setSearch, recipes, data, loading, error, pantry } = useChef();
+  const [category, setCategory] = useState("");
   const term = search.toLocaleLowerCase("hu");
   const list = recipes.filter(
     (recipe) =>
       (filter === "all" || recipe.tags.includes(filter)) &&
+      (!category || recipe.type === category) &&
       (!term ||
         `${recipe.title} ${recipe.type} ${recipe.ingredients.map((item) => item[0]).join(" ")}`
           .toLocaleLowerCase("hu")
@@ -24,112 +32,138 @@ export function DiscoverView() {
   const recommendedIds = new Set(data?.recommendedIds ?? []);
   const recommended = list.filter(recipe => recommendedIds.has(recipe.id));
   const suggestions = list.filter(recipe => !recommendedIds.has(recipe.id));
+  const lead = recipes.find(recipe => recommendedIds.has(recipe.id));
+  const leadPhoto = (lead && findPhoto(lead.title)) || fallbackDiscover;
+  const filtered = filter !== "all" || !!category || !!search;
   return (
     <>
-      <header className="app-heading flex justify-between items-end mb-10 [&_h1]:font-display [&_h1]:text-[clamp(3rem,5.5vw,5.5rem)] [&_h1]:leading-[.9] [&_h1]:font-normal [&_h1]:mt-0 [&_h1]:mx-0 [&_h1]:mb-3.5 [&_h1]:tracking-[-.04em] [&_p]:mt-0 max-[680px]:items-start max-[680px]:gap-3 max-[680px]:grid max-[680px]:grid-cols-[minmax(0,1fr)_auto] max-[680px]:[&_h1]:text-[3.5rem] max-[680px]:[&_.filter-button]:[flex:0_0_auto] max-[680px]:[&_.filter-button]:py-2.5 max-[680px]:[&_.filter-button]:px-[13px] [&>div]:min-w-0 max-[680px]:[&_.muted]:whitespace-normal max-[680px]:[&_.muted]:[overflow-wrap:anywhere]">
-        <div>
-          <p className="eyebrow uppercase text-[.75rem] tracking-[.18em] font-bold mt-0 mx-0 mb-4.5 [&.dark]:text-sand dark">
-            Személyre szabva
-          </p>
-          <h1>Mit főzzünk ma?</h1>
-          <p className="muted text-[#637174]">
-            {list.length} recept illik a keresésedhez és a szűrőidhez.
+      <ViewOpener
+        tone="teal"
+        kicker="Felfedezés · személyre szabva"
+        title="Mit főzzünk ma?"
+        dek={lead
+          ? <>Ma a legjobban ez illik a kamrádhoz: <strong>{lead.title}</strong>. Lent a teljes válogatás, a te sorrendedben.</>
+          : "A receptek a kamrád, az allergiáid és a makrócéljaid alapján kerülnek sorba."}
+        stats={[
+          { value: data ? recipes.length : "—", label: "recept a konyhában" },
+          { value: data ? recommendedIds.size : "—", label: "neked ajánlott" },
+          { value: data ? pantry.length : "—", label: "alapanyag a kamrádban" },
+        ]}
+        photo={leadPhoto}
+        photoAlt={lead && findPhoto(lead.title) ? lead.title : "Tenger gyümölcsei paella serpenyőben"}
+        caption={lead && findPhoto(lead.title) ? "A mai első ajánlat" : undefined}
+        actions={<a className="ed-button ed-button--light" href="#pantry">Kamra frissítése</a>}
+      />
+      <div className="ed-wrap ed-body">
+        <div className="ed-toolbar">
+          <div className="ed-chips" role="group" aria-label="Gyorsszűrők">
+            {filters.map(([value, label]) => (
+              <button key={value} type="button" className={filter === value ? "active" : ""} aria-pressed={filter === value}
+                onClick={() => setFilter(value)}>{label}</button>
+            ))}
+          </div>
+          {!!data?.categories.length && (
+            <div className="ed-chips ed-chips--quiet" role="group" aria-label="Kategóriák">
+              <button type="button" className={!category ? "active" : ""} aria-pressed={!category} onClick={() => setCategory("")}>Minden kategória</button>
+              {data.categories.map(item => (
+                <button key={item.id} type="button" className={category === item.name ? "active" : ""} aria-pressed={category === item.name}
+                  onClick={() => setCategory(current => (current === item.name ? "" : item.name))}>{item.name}</button>
+              ))}
+            </div>
+          )}
+          <p className="ed-toolbar__count">
+            <strong>{list.length}</strong> recept illik a szűrőkhöz{search && <> · keresés: „{search}”</>}
+            {!!data?.hiddenByDislikes && <> · <a className="ed-link" href="#profile">{data.hiddenByDislikes} rejtve a kerülendők miatt</a></>}
+            {filtered && <button type="button" className="ed-link" onClick={() => { setFilter("all"); setSearch(""); setCategory(""); }}>Szűrők törlése</button>}
           </p>
         </div>
-        <button
-          className="filter-button [border:1px_solid_var(--color-line)] bg-cream py-3 px-4.5 rounded-full cursor-pointer font-semibold [&_span]:bg-sand [&_span]:text-white [&_span]:rounded-[20px] [&_span]:py-0.5 [&_span]:px-[7px] [&_span]:ml-1.5"
-          onClick={() => {
-            setFilter("all");
-            setSearch("");
-          }}
-        >
-          Szűrők törlése
-        </button>
-      </header>
-      <div className="quick-filters flex gap-2 overflow-auto pb-4.5 [&_button]:[border:1px_solid_var(--color-line)] [&_button]:bg-transparent [&_button]:rounded-full [&_button]:py-2.5 [&_button]:px-4 [&_button]:whitespace-nowrap [&_button]:cursor-pointer [&_button.active]:bg-deep [&_button.active]:text-white">
-        {filters.map(([value, label]) => (
-          <button
-            key={value}
-            className={filter === value ? "active" : ""}
-            aria-pressed={filter === value}
-            onClick={() => setFilter(value)}
-          >
-            {label}
-          </button>
-        ))}
+        {loading ? <p role="status" className="ed-loading">Receptek betöltése…</p> : error ? (
+          <>
+            <EmptyState mark="⌁" title="A konyha most nem válaszol."
+              actions={<a className="ed-button" href="#home">Vissza a magazinhoz</a>}>
+              <p>A receptek az adatbázisból jönnek. Ha helyben futtatod, nézd meg, hogy a <code>second_chef/.env</code> fájlban be van-e állítva a <code>DATABASE_URL</code> és a <code>TEST_USER_ID</code>.</p>
+            </EmptyState>
+            <IssueStrip />
+          </>
+        ) : <>
+          <section aria-labelledby="recommended-heading" className="ed-section">
+            <div className="ed-section-head">
+              <h2 id="recommended-heading">A kamrádhoz és az ízlésedhez illő receptek</h2>
+              <p>Az egyezés a meglévő alapanyagok aránya.</p>
+            </div>
+            {recommended.length ? <RecipeGrid recipes={recommended} lead /> :
+              <EmptyState mark="∅" title="Nincs személyes találat ezekkel a szűrőkkel."
+                actions={<a className="ed-button" href="#pantry">Alapanyag hozzáadása</a>}>
+                <p>Adj hozzá alapanyagot a kamrádhoz, vagy lazíts a kategórián, a keresésen és a szűrőkön.</p>
+              </EmptyState>}
+          </section>
+          <section aria-labelledby="suggestions-heading" className="ed-section">
+            <div className="ed-section-head">
+              <h2 id="suggestions-heading">Ezek is tetszhetnek</h2>
+              <p>További ötletek, a kizárt allergének nélkül.</p>
+            </div>
+            {suggestions.length ? <RecipeGrid recipes={suggestions} /> : <p className="ed-muted">Nincs további találat a jelenlegi beállításokkal.</p>}
+          </section>
+        </>}
       </div>
-      {search && (
-        <p>
-          Keresés: {search}{" "}
-          <button
-            className="subtle-button [border:1px_solid_var(--color-line)] bg-cream py-3 px-4.5 rounded-full cursor-pointer font-semibold"
-            onClick={() => setSearch("")}
-          >
-            Törlés
-          </button>
-        </p>
-      )}
-      {loading ? <p role="status">Receptek betöltése…</p> : !error && <>
-        <section aria-labelledby="recommended-heading" className="mt-5">
-          <h2 id="recommended-heading" className="font-display text-3xl mb-3">A kamrádhoz és az ízlésedhez illő receptek</h2>
-          <p className="mb-5 text-sm text-[#637174]">Az egyezés a meglévő alapanyagok aránya; a szükséges mennyiségeket az adatbázis nem tartalmazza.</p>
-          {recommended.length ? <RecipeGrid recipes={recommended} /> :
-            <div className="bg-cream rounded-3xl p-8" role="status">
-              <h3 className="font-display text-2xl">Nincs találat a személyre szabott ajánlások között.</h3>
-              <p>Adj hozzá alapanyagot a kamrádhoz, vagy módosítsd a kategóriát, a keresést és a szűrőket.</p>
-            </div>}
-          {recommended.length > 0 && recommended.length < 5 && <p className="mt-4">Most {recommended.length} egyező receptet találtunk.</p>}
-        </section>
-        <section aria-labelledby="suggestions-heading" className="mt-12 pt-8 border-t border-line">
-          <h2 id="suggestions-heading" className="font-display text-4xl mb-3">Ezek is tetszhetnek</h2>
-          <p className="mb-6 text-[#637174]">További ötletek a megadott allergénkizárások figyelembevételével.</p>
-          {suggestions.length ? <RecipeGrid recipes={suggestions} /> : <p>Nincs további találat a jelenlegi beállításokkal.</p>}
-        </section>
-      </>}
     </>
   );
 }
 
 export function FavoritesView() {
-  const { favorites, recipes, loading } = useChef();
+  const { favorites, recipes, loading, error, data } = useChef();
   const list = recipes.filter((recipe) => favorites.includes(recipe.id));
+  const recommendedIds = new Set(data?.recommendedIds ?? []);
+  const starters = recipes.filter(recipe => recommendedIds.has(recipe.id) && !favorites.includes(recipe.id)).slice(0, 3);
+  const cover = list.map(recipe => findPhoto(recipe.title)).find(Boolean) ?? fallbackFavorites;
+  const quick = list.filter(recipe => recipe.time <= 30).length;
+  const cookable = list.filter(recipe => recipe.match >= 50).length;
   return (
     <>
-      <header className="app-heading flex justify-between items-end mb-10 [&_h1]:font-display [&_h1]:text-[clamp(3rem,5.5vw,5.5rem)] [&_h1]:leading-[.9] [&_h1]:font-normal [&_h1]:mt-0 [&_h1]:mx-0 [&_h1]:mb-3.5 [&_h1]:tracking-[-.04em] [&_p]:mt-0 max-[680px]:items-start max-[680px]:gap-3 max-[680px]:grid max-[680px]:grid-cols-[minmax(0,1fr)_auto] max-[680px]:[&_h1]:text-[3.5rem] max-[680px]:[&_.filter-button]:[flex:0_0_auto] max-[680px]:[&_.filter-button]:py-2.5 max-[680px]:[&_.filter-button]:px-[13px] [&>div]:min-w-0 max-[680px]:[&_.muted]:whitespace-normal max-[680px]:[&_.muted]:[overflow-wrap:anywhere]">
-        <div>
-          <p className="eyebrow uppercase text-[.75rem] tracking-[.18em] font-bold mt-0 mx-0 mb-4.5 [&.dark]:text-sand dark">
-            Elmentve későbbre
-          </p>
-          <h1>Kedvencek</h1>
-          <p className="muted text-[#637174]">
-            A szívecskével mentett receptjeid, az allergénkizárások figyelembevételével.
-          </p>
-        </div>
-      </header>
-      {loading && <p role="status">Kedvencek betöltése…</p>}
-      <div className="discover-grid grid grid-cols-3 gap-5 [&_.recipe-card_.image-wrap]:h-[250px] [&_.recipe-card_h3]:text-[1.7rem] max-[980px]:grid-cols-2 max-[680px]:grid-cols-1 max-[680px]:[&_.recipe-card_.image-wrap]:h-[300px]">
-        {list.length ? (
-          list.map((recipe) => <RecipeCard key={recipe.id} recipe={recipe} />)
-        ) : (
-          <div className="empty-state text-center py-17.5 px-5 bg-cream rounded-3xl [&_span]:font-display [&_span]:text-[4rem] [&_span]:text-sand">
-            <span>♡</span>
-            <h2>Még nincs itt semmi.</h2>
-            <p>Ments el egy receptet a Felfedezés oldalon.</p>
-            <a
-              className="pill-button inline-flex items-center justify-center border-0 rounded-full py-[15px] px-[23px] font-bold bg-deep text-cream cursor-pointer [transition:transform_.3s_var(--ease-chef),background_.3s] hover:[transform:translateY(-2px)_scale(1.015)] [&.small]:py-[11px] [&.small]:px-4.5 [&.small]:text-[.86rem] [&.coral]:bg-sand [&.coral:hover]:bg-[#aa5c42] coral"
-              href="#discover"
-            >
-              Receptek felfedezése
-            </a>
-          </div>
+      <ViewOpener
+        tone="tomato"
+        kicker="Elmentve későbbre"
+        title="Kedvencek"
+        dek="A szívecskével mentett receptjeid. A kizárt allergének itt sem kerülnek elő."
+        stats={[
+          { value: favorites.length, label: "mentett recept" },
+          { value: data ? quick : "—", label: "30 perc alatt kész" },
+          { value: data ? cookable : "—", label: "félig már a kamrádban" },
+        ]}
+        photo={cover}
+        photoAlt={cover === fallbackFavorites ? "Tiramisu kakaóporral" : list[0]?.title ?? "Mentett recept"}
+        actions={<a className="ed-button" href="#discover">Receptek felfedezése</a>}
+      />
+      <div className="ed-wrap ed-body">
+        {loading && <p role="status" className="ed-loading">Kedvencek betöltése…</p>}
+        {!loading && list.length > 0 && (
+          <section className="ed-section" aria-label="Mentett receptek"><RecipeGrid recipes={list} /></section>
+        )}
+        {!loading && !list.length && (
+          <>
+            <EmptyState mark="♡" title="Még nincs itt semmi."
+              actions={<a className="ed-button" href="#discover">Receptek felfedezése</a>}>
+              <p>Egy recept kártyáján vagy a receptlapon a szívecskével mentheted el. A mentés ebben a böngészőben marad.</p>
+            </EmptyState>
+            {starters.length > 0 && (
+              <section className="ed-section" aria-labelledby="starters-heading">
+                <div className="ed-section-head">
+                  <h2 id="starters-heading">Ezekkel kezdhetnéd</h2>
+                  <p>A három legjobban illő recept a kamrád alapján.</p>
+                </div>
+                <RecipeGrid recipes={starters} />
+              </section>
+            )}
+            {error && <IssueStrip />}
+          </>
         )}
       </div>
     </>
   );
 }
 
-function RecipeGrid({ recipes }: { recipes: Recipe[] }) {
-  return <div className="discover-grid grid grid-cols-3 gap-5 [&_.recipe-card_.image-wrap]:h-[250px] [&_.recipe-card_h3]:text-[1.7rem] max-[980px]:grid-cols-2 max-[680px]:grid-cols-1">
-    {recipes.map(recipe => <RecipeCard key={recipe.id} recipe={recipe} />)}
+function RecipeGrid({ recipes, lead = false }: { recipes: Recipe[]; lead?: boolean }) {
+  return <div className="ed-grid">
+    {recipes.map((recipe, index) => <RecipeCard key={recipe.id} recipe={recipe} feature={lead && index === 0 && recipes.length > 2} />)}
   </div>;
 }

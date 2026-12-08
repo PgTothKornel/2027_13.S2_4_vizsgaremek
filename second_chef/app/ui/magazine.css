@@ -1,0 +1,368 @@
+/* Second Chef: the landing page as a printed magazine issue.
+   Grounds are painted per chapter and cut hard; there is no gradient drift. */
+
+:root {
+  --sc-canvas: #eef0eb;
+  --sc-surface: #f8f9f6;
+  --sc-ink: #15262a;
+  --sc-ink-soft: #4a5b5d;
+  --sc-accent: #c9432c;
+  --sc-accent-ink: #ffffff;
+  --sc-font-display: "Instrument Serif", Georgia, serif;
+  --sc-font-text: "DM Sans", Arial, sans-serif;
+
+  --mag-paper: #eef0eb;
+  --mag-ink: #15262a;
+  --mag-ink-soft: #4a5b5d;
+  --mag-tomato: #c9432c;
+  --mag-tomato-light: #ff7a5c;
+  --mag-teal: #1d3a40;
+  --mag-rule: rgba(21, 38, 42, 0.18);
+  --mag-gutter: clamp(20px, 5vw, 88px);
+  --mag-ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.mag { position: relative; background: var(--mag-paper); color: var(--mag-ink); }
+.mag-wrap { width: 100%; max-width: 1320px; margin-inline: auto; padding-inline: var(--mag-gutter); }
+.mag img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.mag-kicker {
+  margin: 0 0 14px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--mag-tomato);
+}
+.mag-h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(2.6rem, 1.6rem + 4vw, 5.4rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+.mag-lede {
+  margin: 26px 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 1.1rem + 1vw, 2.1rem);
+  line-height: 1.18;
+}
+.mag-body { margin: 18px 0 0; max-width: 54ch; line-height: 1.62; color: var(--mag-ink-soft); text-wrap: pretty; }
+.mag-photo-credit { margin: 10px 0 0; font-size: 0.72rem; color: var(--mag-ink-soft); }
+
+.mag-button {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 24px;
+  padding: 14px 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mag-tomato);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.3s var(--mag-ease), background 0.3s;
+}
+.mag-button:hover { transform: translateY(-2px); background: #ad3823; }
+.mag-button--light { background: var(--mag-tomato-light); color: #15262a; }
+.mag-button--light:hover { background: #ff9479; }
+.mag-textlink {
+  margin-top: auto;
+  padding: 0 0 3px;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  background: none;
+  font-weight: 700;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+/* ---- 1. Borító --------------------------------------------------------- */
+.mag-cover__stage { background: #15262a; color: #fff; }
+.mag-cover__plate { position: absolute; inset: -6% 0 -14%; }
+.mag-cover__plate img { filter: saturate(0.95) contrast(1.02); }
+.mag-cover__shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(12, 22, 24, 0.72) 0%, rgba(12, 22, 24, 0.1) 34%, rgba(12, 22, 24, 0) 52%, rgba(12, 22, 24, 0.66) 100%);
+}
+.mag-cover__top {
+  position: absolute;
+  z-index: 3;
+  top: 80px;
+  left: var(--mag-gutter);
+  right: var(--mag-gutter);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.45);
+  padding-bottom: 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.mag-cover__issue { margin: 0; }
+.mag-cover__jump { border-bottom: 1px solid transparent; }
+.mag-cover__jump:hover { border-color: currentColor; }
+.mag-masthead {
+  position: absolute;
+  z-index: 2;
+  top: 112px;
+  left: var(--mag-gutter);
+  right: var(--mag-gutter);
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(5rem, 17.5vw, 19rem);
+  line-height: 0.86;
+  letter-spacing: -0.045em;
+  text-shadow: 0 2px 30px rgba(0, 0, 0, 0.25);
+}
+.mag-masthead span:last-child { font-style: italic; }
+.mag-inset {
+  position: absolute;
+  z-index: 4;
+  margin: 0;
+  overflow: hidden;
+  border: 6px solid #f8f9f6;
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.55), 0 4px 10px rgba(0, 0, 0, 0.25);
+}
+.mag-inset--a { right: calc(var(--mag-gutter) + 12vw); bottom: calc(8vh + 80px); width: clamp(150px, 15vw, 250px); aspect-ratio: 3 / 4; rotate: -4deg; }
+.mag-inset--b { right: var(--mag-gutter); bottom: calc(20vh + 120px); width: clamp(140px, 13vw, 220px); aspect-ratio: 4 / 5; rotate: 3deg; }
+.mag-coverlines {
+  position: absolute;
+  z-index: 3;
+  left: var(--mag-gutter);
+  bottom: clamp(36px, 8vh, 90px);
+  max-width: min(560px, 48vw);
+}
+.mag-coverline-lead {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 1.2rem + 2.6vw, 3.6rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.35);
+}
+.mag-coverline-label {
+  display: block;
+  margin-bottom: 10px;
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--mag-tomato-light);
+  text-shadow: none;
+}
+.mag-coverline-tag { margin: 16px 0 0; font-size: 1.05rem; font-weight: 600; }
+.mag-coverline-list {
+  margin: 18px 0 0;
+  padding: 14px 0 0;
+  list-style: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.45);
+  display: grid;
+  gap: 4px;
+  font-size: 0.92rem;
+}
+.mag-cover__credit { position: absolute; z-index: 3; right: var(--mag-gutter); bottom: 14px; color: rgba(255, 255, 255, 0.75); }
+
+/* ---- 2. Tartalom ------------------------------------------------------- */
+.mag-contents { padding-block: clamp(80px, 11vw, 150px) clamp(64px, 8vw, 110px); }
+.mag-contents__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); grid-template-rows: auto 1fr; gap: 40px 64px; }
+.mag-toc { margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--mag-ink); }
+.mag-toc a {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 2px 18px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--mag-rule);
+  transition: color 0.25s;
+}
+.mag-toc a:hover { color: var(--mag-tomato); }
+.mag-toc__page { grid-row: span 2; font-family: var(--font-display); font-size: 2.4rem; line-height: 1; color: var(--mag-tomato); }
+.mag-toc__title { font-family: var(--font-display); font-size: clamp(1.6rem, 1.2rem + 1.2vw, 2.3rem); line-height: 1.05; }
+.mag-toc__dek { font-size: 0.92rem; color: var(--mag-ink-soft); }
+.mag-contents__intro { grid-row: span 2; align-self: start; }
+.mag-contents__photo { margin: 36px 0 0; }
+.mag-contents__photo img { aspect-ratio: 4 / 3; height: auto; }
+.mag-editor { margin: 22px 0 0; max-width: 46ch; font-size: 0.98rem; line-height: 1.62; color: var(--mag-ink-soft); }
+.mag-editor span { font-family: var(--font-display); font-size: 1.25rem; font-style: italic; color: var(--mag-ink); }
+.mag-contents__app { grid-column: 2; align-self: start; }
+.mag-contents__app ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 10px; }
+.mag-contents__app a {
+  display: inline-block;
+  padding: 9px 16px;
+  border: 1px solid var(--mag-rule);
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.mag-contents__app a:hover { border-color: var(--mag-ink); }
+
+/* ---- 3. Mi van a hűtődben? ---------------------------------------------- */
+.mag-fridge { padding-block: clamp(70px, 10vw, 150px); border-top: 1px solid var(--mag-rule); }
+.mag-fridge__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 48px 80px; align-items: center; }
+.mag-fridge__media { margin: 0; }
+.mag-fridge__media img { aspect-ratio: 4 / 5; height: auto; max-height: 78vh; }
+
+/* ---- 4. A te kiadásod -------------------------------------------------- */
+.mag-peak { background: var(--mag-teal); color: #f3f5f1; }
+.mag-peak .mag-body, .mag-peak .mag-honest { color: rgba(243, 245, 241, 0.78); }
+.mag-peak .mag-kicker { color: var(--mag-tomato-light); }
+.mag-peak__stage { display: flex; align-items: center; background: var(--mag-teal); }
+.mag-peak__grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px 64px; align-items: center; padding-block: 48px; }
+.mag-chips { margin: 26px 0 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.mag-chip { position: relative; cursor: pointer; }
+.mag-chip input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.mag-chip span {
+  display: inline-block;
+  padding: 8px 14px;
+  border: 1px solid rgba(243, 245, 241, 0.35);
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.mag-chip:hover span { border-color: #f3f5f1; }
+.mag-chip input:checked + span { background: var(--mag-tomato-light); border-color: var(--mag-tomato-light); color: #15262a; }
+.mag-chip input:focus-visible + span { outline: 2px solid #fff; outline-offset: 3px; }
+.mag-peak__note { margin: 16px 0 0; font-size: 0.85rem; color: rgba(243, 245, 241, 0.7); display: flex; gap: 16px; flex-wrap: wrap; }
+.mag-peak__note button { border: 0; background: none; padding: 0; color: #fff; text-decoration: underline; cursor: pointer; }
+.mag-feature { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); background: #f3f5f1; color: var(--mag-ink); min-height: 300px; }
+.mag-feature img { height: 100%; min-height: 300px; }
+.mag-feature__body { padding: 26px 26px 24px; display: flex; flex-direction: column; }
+.mag-feature__score { margin: 0; font-size: 0.82rem; font-weight: 600; color: var(--mag-ink-soft); }
+.mag-feature__score strong { display: block; font-family: var(--font-display); font-weight: 400; font-size: 3.6rem; line-height: 0.95; color: var(--mag-tomato); }
+.mag-feature h3 { margin: 14px 0 0; font-family: var(--font-display); font-weight: 400; font-size: clamp(1.7rem, 1.3rem + 1vw, 2.3rem); line-height: 1.02; }
+.mag-feature__missing { margin: 12px 0 0; font-size: 0.92rem; color: var(--mag-ink-soft); }
+.mag-feature .mag-button { margin-top: auto; align-self: flex-start; }
+.mag-feature--empty { display: flex; flex-direction: column; justify-content: center; padding: 36px; background: transparent; color: inherit; border: 1px dashed rgba(243, 245, 241, 0.4); }
+.mag-feature--empty .mag-button { align-self: flex-start; margin-top: 22px; }
+.mag-feature__ghost { margin: 26px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; opacity: 0.38; }
+.mag-feature__ghost img { aspect-ratio: 1; height: auto; filter: grayscale(0.6); }
+.mag-feature__placeholder { margin: 0; font-family: var(--font-display); font-size: clamp(2rem, 1.4rem + 1.6vw, 3rem); line-height: 1; }
+.mag-runners { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 0.92rem; }
+.mag-runners strong { display: inline-block; min-width: 48px; color: var(--mag-tomato-light); }
+.mag-honest { margin: 18px 0 0; font-size: 0.8rem; line-height: 1.5; max-width: 52ch; }
+
+/* ---- 5. A hét receptjei ------------------------------------------------ */
+.mag-rail { background: var(--mag-paper); }
+.mag-rail__stage { display: flex; flex-direction: column; justify-content: center; gap: 28px; background: var(--mag-paper); }
+.mag-rail__head { display: grid; grid-template-columns: auto 1fr; align-items: end; gap: 4px 40px; }
+.mag-rail__head .mag-kicker { grid-column: 1 / -1; }
+.mag-rail__head .mag-body { margin: 0 0 8px; }
+.mag-rail__track { gap: 28px; padding-inline: var(--mag-gutter); width: max-content; }
+.mag-spread {
+  flex: 0 0 auto;
+  width: clamp(560px, 54vw, 820px);
+  height: min(58vh, 480px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  background: #f8f9f6;
+  border-top: 3px solid var(--mag-ink);
+}
+.mag-spread__body { padding: 24px 26px; display: flex; flex-direction: column; overflow: hidden; }
+.mag-spread__meta { margin: 0; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mag-tomato); }
+.mag-spread h3 { margin: 12px 0 0; font-family: var(--font-display); font-weight: 400; font-size: clamp(1.6rem, 1.2rem + 1vw, 2.3rem); line-height: 1.02; }
+.mag-spread__dek { margin: 12px 0 0; font-size: 0.95rem; line-height: 1.55; color: var(--mag-ink-soft); }
+.mag-spread__match { margin: 14px 0 14px; font-size: 0.86rem; color: var(--mag-ink-soft); }
+.mag-spread__match strong { color: var(--mag-tomato); font-size: 1.05rem; }
+
+/* ---- 6. Biztonság előbb ------------------------------------------------ */
+.mag-safety { background: var(--mag-tomato); color: #fff8f4; padding-block: clamp(90px, 12vw, 170px); }
+.mag-safety .mag-kicker { color: #15262a; }
+.mag-safety__title {
+  margin: 0;
+  max-width: 11ch;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(3rem, 1.6rem + 6vw, 7.6rem);
+  line-height: 0.92;
+  letter-spacing: -0.035em;
+}
+.mag-safety__cols { margin-top: 56px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 40px; }
+.mag-safety__cols p { margin: 0; padding-top: 16px; border-top: 1px solid rgba(255, 248, 244, 0.5); line-height: 1.6; }
+.mag-safety__cols strong { display: block; margin-bottom: 6px; font-family: var(--font-display); font-weight: 400; font-size: 1.7rem; }
+.mag-safety__list { margin: 48px 0 0; font-size: 0.86rem; line-height: 1.7; color: rgba(255, 248, 244, 0.86); }
+.mag-safety__list span { font-weight: 700; color: #15262a; }
+
+/* ---- 7. Hátsó borító --------------------------------------------------- */
+.mag-back { background: #0f1c1f; color: #eef0eb; padding-block: clamp(100px, 14vw, 200px) 40px; }
+.mag-back .mag-kicker { color: var(--mag-tomato-light); }
+.mag-back .mag-body { color: rgba(238, 240, 235, 0.75); }
+.mag-back__title {
+  margin: 0;
+  max-width: 16ch;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(3rem, 1.6rem + 5.4vw, 7rem);
+  line-height: 0.94;
+  letter-spacing: -0.035em;
+}
+.mag-colophon {
+  margin-top: clamp(80px, 10vw, 140px);
+  padding-top: 20px;
+  border-top: 1px solid rgba(238, 240, 235, 0.22);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px 40px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  color: rgba(238, 240, 235, 0.68);
+}
+.mag-colophon p { margin: 0; max-width: 70ch; }
+.mag-colophon a { color: #eef0eb; text-decoration: underline; }
+
+/* ---- folio ------------------------------------------------------------- */
+.mag-folio {
+  position: fixed;
+  z-index: 30;
+  right: 16px;
+  bottom: 14px;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(238, 240, 235, 0.92);
+  color: var(--mag-ink);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+/* ---- tablet and phone -------------------------------------------------- */
+@media (max-width: 980px) {
+  .mag-contents__grid, .mag-fridge__grid { grid-template-columns: minmax(0, 1fr); }
+  .mag-contents__app { grid-column: auto; }
+  .mag-contents__intro { grid-row: auto; }
+  .mag-contents__photo { max-width: 520px; }
+  .mag-safety__cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 860px) {
+  .mag-peak__stage { display: block; }
+  .mag-peak__grid { grid-template-columns: minmax(0, 1fr); padding-block: 80px; }
+  .mag-feature { grid-template-columns: minmax(0, 1fr); }
+  .mag-feature img { min-height: 0; height: auto; aspect-ratio: 16 / 10; }
+  .mag-spread { width: 82vw; height: auto; grid-template-columns: minmax(0, 1fr); }
+  .mag-spread img { height: auto; aspect-ratio: 16 / 10; }
+  .mag-spread__dek { display: none; }
+  .mag-rail__head { grid-template-columns: minmax(0, 1fr); }
+  .mag-coverlines { max-width: none; right: var(--mag-gutter); bottom: 64px; }
+  .mag-inset--a { display: none; }
+  .mag-inset--b { top: calc(36vh + 22px); bottom: auto; width: 34vw; }
+  .mag-cover__top { top: 70px; gap: 12px; font-size: 0.64rem; }
+  .mag-masthead { flex-direction: column; top: 108px; font-size: clamp(4.6rem, 26vw, 9rem); }
+  .mag-masthead span:last-child { align-self: flex-end; }
+  .mag-folio { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mag-button, .mag-chip span { transition: none; }
+}

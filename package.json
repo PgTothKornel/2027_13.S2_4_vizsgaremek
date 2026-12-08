@@ -9,6 +9,11 @@
   "scripts": {
     "dev": "npm --prefix second_chef run dev",
     "build": "npm --prefix second_chef run build",
-    "start": "npm --prefix second_chef run start"
+    "start": "npm --prefix second_chef run start",
+    "test": "npm --prefix second_chef test"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.2",
+    "@electric-sql/pglite-socket": "^0.3.2"
   }
 }

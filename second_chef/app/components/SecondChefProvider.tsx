@@ -12,7 +12,6 @@ import {
   type SetStateAction,
 } from "react";
 import {
-  defaultShopping,
   navItems,
   type PantryItem,
   type Recipe,
@@ -21,41 +20,16 @@ import {
 } from "@/app/lib/demo-data";
 import type { ChefData, Profile } from '@/app/lib/chef-data';
 import { readApiResponse } from '@/app/lib/api-response';
-
-// Read browser storage after hydration so server and initial client markup agree.
-function useStoredState<T>(
-  key: string,
-  fallback: T,
-): [T, Dispatch<SetStateAction<T>>] {
-  const [value, setValue] = useState(fallback);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    try {
-      const saved: unknown = JSON.parse(
-        localStorage.getItem(`secondchef-${key}`) ?? "null",
-      );
-      if (Array.isArray(saved)) setValue(saved as T);
-    } catch {
-      /* Use defaults when storage is unavailable. */
-    }
-    setReady(true);
-  }, [key]);
-  useEffect(() => {
-    if (ready) {
-      try {
-        localStorage.setItem(`secondchef-${key}`, JSON.stringify(value));
-      } catch {
-        /* State remains usable in memory. */
-      }
-    }
-  }, [key, ready, value]);
-  return [value, setValue];
-}
+import { useSavedItems, type NewShoppingItem } from "./saved-items";
 
 type ChefState = {
   route: Route;
   favorites: string[];
   toggleFavorite: (id: string) => void;
+  /** Pantry and profile changes are allowed: signed in, or GUEST_CAN_EDIT on the server. */
+  canEdit: boolean;
+  /** Favourites and the shopping list live in the account (true) or in this browser (false). */
+  storedInAccount: boolean;
   pantry: PantryItem[];
   data: ChefData | null;
   recipes: Recipe[];
@@ -63,11 +37,18 @@ type ChefState = {
   saving: boolean;
   error: string;
   refresh: () => Promise<void>;
-  addPantry: (item: { ingredientId: number; qty: number | null; unit: string; category: string }) => Promise<boolean>;
+  addPantry: (item: { ingredientId: number; qty: number | null; unit: string; category: string; expires: string | null; note: string }) => Promise<boolean>;
   removePantry: (ingredientId: number) => Promise<boolean>;
   saveProfile: (profile: Profile) => Promise<boolean>;
+  account: { email: string } | null;
+  /** Signs in or registers; resolves to an error message, or null on success. */
+  authenticate: (mode: "login" | "register", email: string, password: string) => Promise<string | null>;
+  logout: () => Promise<void>;
   shopping: ShoppingItem[];
-  setShopping: Dispatch<SetStateAction<ShoppingItem[]>>;
+  addShoppingItems: (items: NewShoppingItem[]) => Promise<boolean>;
+  setShoppingBought: (id: number, bought: boolean) => void;
+  removeShoppingItem: (id: number) => void;
+  clearBoughtShopping: () => void;
   filter: string;
   setFilter: Dispatch<SetStateAction<string>>;
   search: string;
@@ -77,6 +58,7 @@ type ChefState = {
   notify: (message: string) => void;
 };
 const ChefContext = createContext<ChefState | null>(null);
+const viewsWithStatusStrip: Route[] = ["discover", "pantry", "favorites", "profile"];
 export function useChef() {
   const context = useContext(ChefContext);
   if (!context) throw new Error("A SecondChefProvider komponens szükséges.");
@@ -89,14 +71,12 @@ export default function SecondChefProvider({
   children: ReactNode;
 }) {
   const [route, setRoute] = useState<Route>("home");
-  const [favorites, setFavorites] = useStoredState<string[]>("favorites", []);
   const [data, setData] = useState<ChefData | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [errorNoticeOpen, setErrorNoticeOpen] = useState(false);
   const inFlight = useRef(false);
-  const [shopping, setShopping] = useStoredState("shopping", defaultShopping);
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
@@ -107,6 +87,7 @@ export default function SecondChefProvider({
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setMessage(""), 2400);
   }, []);
+  const saved = useSavedItems(data?.saved, notify);
   const refresh = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -146,6 +127,39 @@ export default function SecondChefProvider({
       return false;
     } finally { inFlight.current = false; setSaving(false); }
   }
+  async function authenticate(mode: "login" | "register", email: string, password: string) {
+    if (inFlight.current) return "Egy kérés már folyamatban van.";
+    inFlight.current = true;
+    setSaving(true);
+    try {
+      const response = await fetch(`/api/chef/auth/${mode}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }),
+      });
+      const result = await readApiResponse<{ email: string }>(response);
+      let moved = 0;
+      let importFailed = false;
+      try {
+        moved = await saved.importLocal();
+      } catch {
+        importFailed = true; // Kept in the browser; nothing is lost.
+      }
+      await refresh();
+      const greeting = mode === 'register' ? `Fiók létrehozva: ${result.email}` : `Bejelentkezve: ${result.email}`;
+      notify(importFailed ? `${greeting}. A helyi kedvenceket nem sikerült áthozni.`
+        : moved ? `${greeting}. ${moved} helyben mentett tétel átkerült a fiókba.` : greeting);
+      return null;
+    } catch (cause) {
+      return cause instanceof Error ? cause.message : 'Nem sikerült a bejelentkezés.';
+    } finally { inFlight.current = false; setSaving(false); }
+  }
+  async function logout() {
+    setSaving(true);
+    try {
+      await fetch('/api/chef/auth/logout', { method: 'POST' });
+      await refresh();
+      notify('Kijelentkeztél. Újra a közös tesztfiókot látod.');
+    } finally { setSaving(false); }
+  }
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
@@ -156,7 +170,7 @@ export default function SecondChefProvider({
     const updateRoute = () => {
       const hash = window.location.hash.slice(1);
       setRoute(
-        navItems.some((item) => item.route === hash) ? (hash as Route) : "home",
+        hash === "account" || navItems.some((item) => item.route === hash) ? (hash as Route) : "home",
       );
       setSelectedRecipe(null);
       window.scrollTo({ top: 0, behavior: "instant" });
@@ -165,21 +179,14 @@ export default function SecondChefProvider({
     window.addEventListener("hashchange", updateRoute);
     return () => window.removeEventListener("hashchange", updateRoute);
   }, []);
-  const toggleFavorite = (id: string) => {
-    const saved = favorites.includes(id);
-    setFavorites((current) =>
-      current.includes(id)
-        ? current.filter((item) => item !== id)
-        : [...current, id],
-    );
-    notify(saved ? "Eltávolítva a kedvencekből" : "Recept elmentve");
-  };
   return (
     <ChefContext.Provider
       value={{
         route,
-        favorites,
-        toggleFavorite,
+        favorites: saved.favorites,
+        toggleFavorite: saved.toggleFavorite,
+        canEdit: !!data?.account || !!data?.guestCanEdit,
+        storedInAccount: saved.storedInAccount,
         pantry: data?.pantry ?? [],
         data,
         recipes: data?.recipes ?? [],
@@ -190,8 +197,14 @@ export default function SecondChefProvider({
         addPantry: item => mutate('pantry', 'POST', item),
         removePantry: ingredientId => mutate('pantry', 'DELETE', { ingredientId }),
         saveProfile: profile => mutate('profile', 'PATCH', profile),
-        shopping,
-        setShopping,
+        account: data?.account ?? null,
+        authenticate,
+        logout,
+        shopping: saved.shopping,
+        addShoppingItems: saved.addShoppingItems,
+        setShoppingBought: saved.setShoppingBought,
+        removeShoppingItem: saved.removeShoppingItem,
+        clearBoughtShopping: saved.clearBoughtShopping,
         filter,
         setFilter,
         search,
@@ -202,10 +215,14 @@ export default function SecondChefProvider({
       }}
     >
       {children}
-      <div className="fixed bottom-20 min-[681px]:bottom-3 left-3 z-40 rounded-full bg-deep px-4 py-2 text-xs text-white" role="status">
-        Tesztfiók{data ? ` · #${data.userId}` : ''} · közös adatbázisos profil
-      </div>
-      {error && errorNoticeOpen && <div className="pointer-events-none fixed bottom-32 min-[681px]:bottom-16 left-4 right-4 z-500 flex justify-end">
+      {/* Signed-in state is already in the header. Guests get a small desktop-only hint; on phones it would cover content. */}
+      {data && !data.account && route !== "account" && (
+        <a href="#account" className="fixed bottom-3 left-3 z-40 hidden rounded-full bg-deep px-4 py-2 text-xs text-white no-underline hover:bg-cocoa focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep min-[681px]:block">
+          Közös tesztfiókot látsz · <span className="underline">Belépés</span>
+        </a>
+      )}
+      {/* Views with an opener show the database error in their own status strip; only the others need this notice. */}
+      {error && errorNoticeOpen && !viewsWithStatusStrip.includes(route) && <div className="pointer-events-none fixed bottom-32 min-[681px]:bottom-16 left-4 right-4 z-500 flex justify-end">
         <div role="alert" className="pointer-events-auto relative w-full max-w-sm rounded-2xl border border-line bg-cream p-4 pr-12 text-deep shadow-lg">
           <p className="m-0 text-sm">{error}</p>
           <button type="button" className="mt-2 underline text-sm disabled:opacity-50" disabled={loading}

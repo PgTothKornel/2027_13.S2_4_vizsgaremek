@@ -2,35 +2,37 @@
 
 import { useState } from "react";
 import type { Recipe } from "@/app/lib/demo-data";
+import { formatNutrient, nutritionRows, recipeDifficulty } from "@/app/lib/recipe-facts";
 import { useChef } from "../SecondChefProvider";
 import Modal from "../Modal";
 
 function RecipeDetails({ recipe }: { recipe: Recipe }) {
-  const { favorites, toggleFavorite, shopping, setShopping, notify } =
+  const { favorites, toggleFavorite, shopping, addShoppingItems, notify, data } =
     useChef();
   const [servings, setServings] = useState(recipe.servings);
   const [imageFailed, setImageFailed] = useState(false);
+  const [adding, setAdding] = useState(false);
   const factor = servings / recipe.servings;
-  function addMissing() {
+  const difficulty = recipeDifficulty(recipe.time, recipe.steps?.length ?? 0);
+  const nutrition = nutritionRows(recipe, servings);
+  const myAllergens = new Set(data?.allergens.filter(item => data.profile.allergyIds.includes(item.id)).map(item => item.name));
+  async function addMissing() {
     const missing = recipe.ingredients.filter(
       ([name, , , has]) =>
         !has && !shopping.some((item) => item.name === name && !item.bought),
     );
-    setShopping((current) => [
-      ...current,
-      ...missing.map(([name, qty, unit], index) => ({
-        id: Date.now() + index,
-        name,
-        qty: qty === null ? 'Mennyiség nincs megadva' : `${Number((qty * factor).toFixed(1))} ${unit}`,
-        source: recipe.title,
-        bought: false,
-      })),
-    ]);
-    notify(
-      missing.length
-        ? `${missing.length} tétel a bevásárlólistán`
-        : "Ezek már a listán vannak",
-    );
+    if (!missing.length) {
+      notify("Ezek már a listán vannak");
+      return;
+    }
+    setAdding(true);
+    const added = await addShoppingItems(missing.map(([name, qty, unit]) => ({
+      name,
+      qty: qty === null ? 'Mennyiség nincs megadva' : `${Number((qty * factor).toFixed(1))} ${unit}`.trim(),
+      source: recipe.title,
+    })));
+    setAdding(false);
+    if (added) notify(`${missing.length} tétel a bevásárlólistán`);
   }
   return (
     <div className="recipe-modal-grid grid grid-cols-2 max-[680px]:grid-cols-1">
@@ -50,10 +52,27 @@ function RecipeDetails({ recipe }: { recipe: Recipe }) {
         <h2>{recipe.title}</h2>
         <p>{recipe.description}</p>
         <div className="modal-meta flex gap-4.5 [border-block:1px_solid_var(--color-line)] py-4.5 px-0 my-5.5 mx-0 text-[.85rem]">
-          <span>◷ {recipe.time} perc</span>
+          <span>◷ Összesen {recipe.time} perc</span>
+          <span title="Becslés az elkészítési idő és a lépések száma alapján">◆ {difficulty}</span>
           <span>◉ {recipe.kcal === null ? 'Nincs energiaadat' : `${recipe.kcal} kcal / adag`}</span>
-          <span>● {recipe.protein === null ? 'Nincs fehérjeadat' : `${recipe.protein} g fehérje`}</span>
         </div>
+        <section className="recipe-allergens" aria-label="Allergének">
+          <h3>Allergének</h3>
+          {recipe.allergens === undefined ? (
+            <p>Ehhez a recepthez nincs allergénadat.</p>
+          ) : recipe.allergens.length ? (
+            <ul>
+              {recipe.allergens.map(name => (
+                <li key={name} className={myAllergens.has(name) ? "is-mine" : undefined}>
+                  {myAllergens.has(name) ? `⚠ ${name} (a profilodban kizárva)` : name}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>Az adatbázisban nincs rögzített allergén.</p>
+          )}
+          <small>Az összetevők allergénadataiból. Keresztszennyeződésre nem adható garancia.</small>
+        </section>
         <div className="serving-control flex items-center justify-between bg-aqua py-3.5 px-4.5 rounded-[14px] [&_div]:flex [&_div]:gap-2.5 [&_div]:items-center [&_button]:w-7.5 [&_button]:h-7.5 [&_button]:border-0 [&_button]:bg-white [&_button]:rounded-full [&_button]:cursor-pointer">
           <span>Adagok száma</span>
           <div>
@@ -74,6 +93,21 @@ function RecipeDetails({ recipe }: { recipe: Recipe }) {
             </button>
           </div>
         </div>
+        <table className="recipe-nutrition">
+          <caption>Tápérték</caption>
+          <thead>
+            <tr><th scope="col"></th><th scope="col">1 adag</th><th scope="col">{servings} adag összesen</th></tr>
+          </thead>
+          <tbody>
+            {nutrition.map(row => (
+              <tr key={row.label}>
+                <th scope="row">{row.label}</th>
+                <td>{formatNutrient(row.perServing, row.unit)}</td>
+                <td>{formatNutrient(row.total, row.unit)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         <ul className="ingredients list-none p-0 my-6 mx-0 [&_li]:flex [&_li]:justify-between [&_li]:py-[9px] [&_li]:px-0 [&_li]:[border-bottom:1px_solid_var(--color-line)] [&_li]:text-[.88rem]">
           {recipe.ingredients.map(([name, qty, unit, has]) => (
             <li key={name}>
@@ -95,9 +129,10 @@ function RecipeDetails({ recipe }: { recipe: Recipe }) {
         <div className="modal-actions flex gap-2.5 mt-6 max-[680px]:flex-col">
           <button
             className="pill-button inline-flex items-center justify-center border-0 rounded-full py-[15px] px-[23px] font-bold bg-deep text-cream cursor-pointer [transition:transform_.3s_var(--ease-chef),background_.3s] hover:[transform:translateY(-2px)_scale(1.015)] [&.small]:py-[11px] [&.small]:px-4.5 [&.small]:text-[.86rem] [&.coral]:bg-sand [&.coral:hover]:bg-[#aa5c42] coral"
-            onClick={addMissing}
+            onClick={() => void addMissing()}
+            disabled={adding}
           >
-            Hiányzók a listára
+            {adding ? "Hozzáadás…" : "Hiányzók a listára"}
           </button>
           <button
             className="subtle-button [border:1px_solid_var(--color-line)] bg-cream py-3 px-4.5 rounded-full cursor-pointer font-semibold"

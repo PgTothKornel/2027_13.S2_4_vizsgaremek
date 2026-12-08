@@ -19,6 +19,7 @@ model alapanyag {
   tapanyag                     Json                           @db.Json
   allergen_alapanyag_osszekoto allergen_alapanyag_osszekoto[]
   huto                         huto[]
+  kerulendo_alapanyag          kerulendo_alapanyag[]
   recept_alapanyag_osszekoto   recept_alapanyag_osszekoto[]
   velemeny_alapanyagrol        velemeny_alapanyagrol[]
 }
@@ -48,8 +49,10 @@ model allergenek {
   allergen_fiok_osszekoto      allergen_fiok_osszekoto[]
 }
 
+// Az id identity oszlop, az e-mail egyedi indexe lower(email)-re szól (sqlDump.sql, scripts/apply-account-migration.cjs).
+// A kifejezés-alapú index nem írható le Prisma-sémában, ezért itt nincs @unique.
 model fiok {
-  id                      Int                       @id
+  id                      Int                       @id @default(autoincrement())
   email                   String                    @db.VarChar(255)
   password                String                    @db.VarChar(255)
   created                 DateTime                  @db.Timestamp(0)
@@ -59,14 +62,19 @@ model fiok {
   huto                    huto[]
   velemeny_alapanyagrol   velemeny_alapanyagrol[]
   velemeny_receptrol      velemeny_receptrol[]
+  kedvenc                 kedvenc[]
+  kerulendo_alapanyag     kerulendo_alapanyag[]
+  bevasarlo_tetel         bevasarlo_tetel[]
 }
 
 model huto {
   alapanyag_id Int
   profil_id    Int
   mennyiseg    Float?
-  egyseg       String? @db.VarChar(32)
-  kategoria    String? @db.VarChar(64)
+  egyseg       String?   @db.VarChar(32)
+  kategoria    String?   @db.VarChar(64)
+  lejarat      DateTime? @db.Date
+  megjegyzes   String?   @db.VarChar(160)
   alapanyag    alapanyag @relation(fields: [alapanyag_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "huto_alapanyag_id_foreign")
   profil       fiok      @relation(fields: [profil_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "huto_profil_id_foreign")
 
@@ -92,6 +100,7 @@ model recept {
   Kategoria                  Kategoria                    @relation(fields: [kategoria_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "recept_kategoria_id_foreign")
   recept_alapanyag_osszekoto recept_alapanyag_osszekoto[]
   velemeny_receptrol         velemeny_receptrol[]
+  kedvenc                    kedvenc[]
 }
 
 model recept_alapanyag_osszekoto {
@@ -121,4 +130,36 @@ model velemeny_receptrol {
   recept    recept @relation(fields: [recept_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "velemeny_receptrol_recept_id_foreign")
 
   @@id([fiok_id, recept_id])
+}
+
+model kedvenc {
+  fiok_id    Int
+  recept_id  Int
+  letrehozva DateTime @default(now()) @db.Timestamp(0)
+  fiok       fiok     @relation(fields: [fiok_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "kedvenc_fiok_id_foreign")
+  recept     recept   @relation(fields: [recept_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "kedvenc_recept_id_foreign")
+
+  @@id([fiok_id, recept_id])
+}
+
+model bevasarlo_tetel {
+  id         Int      @id @default(autoincrement())
+  fiok_id    Int
+  nev        String   @db.VarChar(120)
+  mennyiseg  String   @default("") @db.VarChar(60)
+  forras     String   @default("") @db.VarChar(255)
+  megveve    Boolean  @default(false)
+  letrehozva DateTime @default(now()) @db.Timestamp(0)
+  fiok       fiok     @relation(fields: [fiok_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "bevasarlo_tetel_fiok_id_foreign")
+
+  @@index([fiok_id], map: "bevasarlo_tetel_fiok_id_idx")
+}
+
+model kerulendo_alapanyag {
+  fiok_id      Int
+  alapanyag_id Int
+  fiok         fiok      @relation(fields: [fiok_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "kerulendo_alapanyag_fiok_id_foreign")
+  alapanyag    alapanyag @relation(fields: [alapanyag_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "kerulendo_alapanyag_alapanyag_id_foreign")
+
+  @@id([fiok_id, alapanyag_id])
 }

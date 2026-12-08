@@ -1,6 +1,7 @@
 import { prisma } from './prisma';
 import { defaultMacros, type ChefData } from './chef-data';
-import { rankRecipes, type RecommendationCandidate } from './recommendations';
+import { rankRecipes, usesAnyIngredient, type RecommendationCandidate } from './recommendations';
+import { expiryStatus, localIsoDate } from './pantry-dates';
 import { recipeImageUrl } from './recipe-images';
 
 export function testUserId() {
@@ -27,7 +28,8 @@ export async function loadChefData(id: number): Promise<ChefData> {
       where: { id },
       select: { id: true, preferencia: true, makrocelok: true,
         huto: { include: { alapanyag: true }, orderBy: { alapanyag_id: 'asc' } },
-        allergen_fiok_osszekoto: { select: { allergen_id: true } } },
+        allergen_fiok_osszekoto: { select: { allergen_id: true } },
+        kerulendo_alapanyag: { select: { alapanyag_id: true }, orderBy: { alapanyag_id: 'asc' } } },
     });
     if (!user) throw new Error('Configured test account does not exist');
     const [rows, categories, allergens, ingredients] = await Promise.all([
@@ -38,6 +40,13 @@ export async function loadChefData(id: number): Promise<ChefData> {
       tx.allergenek.findMany({ orderBy: { id: 'asc' } }),
       tx.alapanyag.findMany({ select: { id: true, nev: true }, orderBy: { nev: 'asc' } }),
     ]);
+    const allergenNames = new Map(allergens.map(item => [item.id, item.nev]));
+    const pantry = user.huto.map(item => ({ id: item.alapanyag_id, name: item.alapanyag.nev,
+      qty: item.mennyiseg, unit: item.egyseg ?? '', category: item.kategoria ?? 'Egyéb',
+      expires: item.lejarat ? item.lejarat.toISOString().slice(0, 10) : null, note: item.megjegyzes ?? '' }));
+    const today = localIsoDate();
+    const expiringIds = pantry.filter(item => expiryStatus(item, today) === 'soon').map(item => item.id);
+    const dislikedIds = user.kerulendo_alapanyag.map(item => item.alapanyag_id);
     const pantryIds = user.huto.filter(item => item.mennyiseg === null || item.mennyiseg > 0)
       .map(item => item.alapanyag_id);
     const pantrySet = new Set(pantryIds);
@@ -47,6 +56,8 @@ export async function loadChefData(id: number): Promise<ChefData> {
       const nutrients = object(row.tapanyagok);
       const links = row.recept_alapanyag_osszekoto;
       const protein = number(nutrients.feherje_g);
+      const allergenIds = [...new Set(links.flatMap(link =>
+        link.alapanyag.allergen_alapanyag_osszekoto.map(item => item.allergen_id)))].sort((a, b) => a - b);
       const image = typeof row.kep === 'string' ? row.kep : object(row.kep).fo_kep;
       const steps = Array.isArray(row.lepesek) ? [...row.lepesek]
         .sort((a, b) => Number(object(a).sorszam ?? 0) - Number(object(b).sorszam ?? 0))
@@ -55,26 +66,33 @@ export async function loadChefData(id: number): Promise<ChefData> {
         id: String(row.id), title: row.nev, type: row.Kategoria.kategoria,
         time: row.ido, servings: Math.max(1, row.adag), description: row.leiras,
         kcal: number(nutrients.kcal), protein, carbs: number(nutrients.szenhidrat_g), fat: number(nutrients.zsir_g),
+        fiber: number(nutrients.rost_g),
         image: recipeImageUrl(image, process.env.RECIPE_IMAGE_BASE_URL),
         tags: [...(row.ido <= 30 ? ['quick'] : []), ...(protein !== null && protein >= 30 ? ['high-protein'] : [])],
         match: 0, steps,
         ingredientIds: links.map(link => link.alapanyag_id),
-        allergenIds: links.flatMap(link => link.alapanyag.allergen_alapanyag_osszekoto.map(item => item.allergen_id)),
+        allergenIds,
+        allergens: allergenIds.map(id => allergenNames.get(id)).filter((name): name is string => !!name),
         // The join table contains no recipe quantities: never invent amounts.
         ingredients: links.map(link => [link.alapanyag.nev, null, '', pantrySet.has(link.alapanyag_id)]),
       };
     });
-    const ranked = rankRecipes(candidates, pantryIds, user.preferencia, allergyIds, targets);
+    const ranked = rankRecipes(candidates, pantryIds, user.preferencia, allergyIds, targets, { dislikedIds, expiringIds });
+    const allergySet = new Set(allergyIds);
+    const dislikedSet = new Set(dislikedIds);
+    const hiddenByDislikes = new Set(candidates
+      .filter(recipe => !recipe.allergenIds.some(id => allergySet.has(id)) && usesAnyIngredient(recipe, dislikedSet))
+      .map(recipe => recipe.id)).size;
     return {
       userId: id,
-      profile: { preference: user.preferencia ?? '', allergyIds, macros: targets },
-      pantry: user.huto.map(item => ({ id: item.alapanyag_id, name: item.alapanyag.nev,
-        qty: item.mennyiseg, unit: item.egyseg ?? '', category: item.kategoria ?? 'Egyéb' })),
+      profile: { preference: user.preferencia ?? '', allergyIds, dislikedIds, macros: targets },
+      pantry,
       categories: categories.map(item => ({ id: item.id, name: item.kategoria })),
       allergens: allergens.map(item => ({ id: item.id, name: item.nev })),
       ingredients: ingredients.map(item => ({ id: item.id, name: item.nev })),
-      recipes: ranked.recipes.map(({ ingredientIds: _i, allergenIds: _a, carbs: _c, fat: _f, ...recipe }) => recipe),
+      recipes: ranked.recipes.map(({ ingredientIds: _i, allergenIds: _a, ...recipe }) => recipe),
       recommendedIds: ranked.recommendedIds,
+      hiddenByDislikes,
     };
   }, { timeout: 15000 });
 }

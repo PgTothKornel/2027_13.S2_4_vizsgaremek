@@ -3,20 +3,29 @@ import * as fs from "node:fs";
 import { resolve } from "node:path";
 import { loadChefData } from './chef-service';
 
-export async function createDatabase() { 
-  const query = fs.readFileSync(resolve(process.cwd(), "../documentation/database/sqlDump.sql"), "utf-8");
-  console.log(query);
-
-  const result = await prisma.$queryRaw`${query}`;
-  console.log("Result:", result);
+// Egy teljes SQL-fájl futtatása a dokumentacio/database mappából. A Prisma $queryRaw egyszerre csak egy
+// utasítást fogad el, ezért itt közvetlenül a pg kliens fut (az egyszerű lekérdezési protokoll több utasítást is enged).
+// Biztonságosabb, ellenőrzött változat: npm run db:setup (scripts/setup-db.cjs).
+async function runSqlFile(fileName: string) {
+  const { Client } = await import("pg");
+  const sql = fs.readFileSync(resolve(process.cwd(), "../dokumentacio/database", fileName), "utf-8");
+  const client = new Client({ connectionString: process.env.DIRECT_URL || process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query(sql);
+  } finally {
+    await client.end();
+  }
 }
 
-export async function seed() { 
-  const seedData = fs.readFileSync(resolve(process.cwd(), "../documentation/database/seed.sql"), "utf-8");
-  console.log(seedData);
+/** Üres adatbázisban létrehozza a táblákat (sqlDump.sql). */
+export async function createDatabase() {
+  await runSqlFile("sqlDump.sql");
+}
 
-  const result = await prisma.$queryRaw`${seedData}`;
-  console.log("Seed Result:", result);
+/** Betölti a demóadatokat (seed.sql). Figyelem: előtte MINDEN táblát kiürít. */
+export async function seed() {
+  await runSqlFile("seed.sql");
 }
 
 

@@ -1,0 +1,23 @@
+# Függőségek: telepítés után az npm ci / npm install hozza létre
+node_modules/
+
+# Build- és futási kimenetek
+.next/
+out/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Titkos beállítások: csak a mintafájl kerülhet a gitbe
+.env
+.env.*
+!.env.example
+
+# Office és rendszer szemétfájlok
+~$*
+.DS_Store
+Thumbs.db
+
+# Helyi eszközök munkamappái
+.claude/
+scrollcraft/

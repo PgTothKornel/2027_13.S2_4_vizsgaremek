@@ -1,16 +1,20 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap");
+@import "./scrollcraft.css" layer(engine);
 @import "tailwindcss" source("../");
+@import "./magazine.css";
+@import "./app.css";
 
 @theme {
-  --color-sand: #bc6c50;
-  --color-deep: #304c53;
-  --color-blush: #ddad9c;
-  --color-cocoa: #5a2f25;
-  --color-aqua: #afe0e7;
-  --color-paper: #f7f4ef;
-  --color-ink: #17272b;
-  --color-cream: #fffdf9;
-  --color-line: rgba(23, 39, 43, 0.16);
+  /* Editorial palette: cool paper, deep teal ink, one tomato accent. Token names are kept so every view re-themes. */
+  --color-sand: #c9432c;
+  --color-deep: #1d3a40;
+  --color-blush: #e9b7a8;
+  --color-cocoa: #15262a;
+  --color-aqua: #d7e3df;
+  --color-paper: #eef0eb;
+  --color-ink: #15262a;
+  --color-cream: #f8f9f6;
+  --color-line: rgba(21, 38, 42, 0.16);
   --font-sans: "DM Sans", Arial, sans-serif;
   --font-display: "Instrument Serif", Georgia, serif;
   --ease-chef: cubic-bezier(0.22, 1, 0.36, 1);

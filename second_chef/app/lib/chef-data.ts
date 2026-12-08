@@ -1,8 +1,10 @@
-import type { PantryItem, Recipe } from './demo-data';
+import type { PantryItem, Recipe, ShoppingItem } from './demo-data';
 
 export type Profile = {
   preference: string;
   allergyIds: number[];
+  /** Ingredients the user does not want: recipes using them are not offered. */
+  dislikedIds: number[];
   macros: [number, number, number, number];
 };
 
@@ -15,6 +17,16 @@ export type ChefData = {
   allergens: { id: number; name: string }[];
   recipes: Recipe[];
   recommendedIds: string[];
+  /** How many recipes are hidden because they use a disliked ingredient. */
+  hiddenByDislikes: number;
+  /** Added by the API: the signed-in account, or null while the shared demo account is in use. */
+  account?: { email: string } | null;
+  /** Added by the API for a signed-in account: its favourite recipe ids and shopping list. Null for guests. */
+  saved?: SavedItems | null;
+  /** Added by the API: guests may edit the shared demo account (GUEST_CAN_EDIT=1). */
+  guestCanEdit?: boolean;
 };
+
+export type SavedItems = { favorites: string[]; shopping: ShoppingItem[] };
 
 export const defaultMacros: Profile['macros'] = [550, 35, 55, 20];

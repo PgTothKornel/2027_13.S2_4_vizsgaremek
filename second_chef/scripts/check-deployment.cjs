@@ -27,17 +27,24 @@ async function main() {
     await client.connect();
     await client.query('BEGIN READ ONLY');
     const required = { fiok: ['id', 'preferencia', 'makrocelok'],
-      huto: ['profil_id', 'alapanyag_id', 'mennyiseg', 'egyseg', 'kategoria'],
+      huto: ['profil_id', 'alapanyag_id', 'mennyiseg', 'egyseg', 'kategoria', 'lejarat', 'megjegyzes'],
+      kerulendo_alapanyag: ['fiok_id', 'alapanyag_id'],
       recept: ['id'], Kategoria: ['id'], alapanyag: ['id'], allergenek: ['id'],
       allergen_fiok_osszekoto: ['fiok_id', 'allergen_id'],
       allergen_alapanyag_osszekoto: ['alapanyag_id', 'allergen_id'],
-      recept_alapanyag_osszekoto: ['recept_id', 'alapanyag_id'] };
+      recept_alapanyag_osszekoto: ['recept_id', 'alapanyag_id'],
+      kedvenc: ['fiok_id', 'recept_id'], bevasarlo_tetel: ['id', 'fiok_id', 'nev', 'mennyiseg', 'forras', 'megveve'] };
     const { rows } = await client.query(`SELECT table_name, column_name
       FROM information_schema.columns WHERE table_schema = 'public'`);
     const missing = Object.entries(required).flatMap(([table, columns]) => columns
       .filter(column => !rows.some(row => row.table_name === table && row.column_name === column))
       .map(column => `${table}.${column}`));
     if (missing.length) throw new Error(`Missing database columns: ${missing.join(', ')}. See DEPLOYMENT.md; do not reset the database.`);
+    const accountSchema = (await client.query(`SELECT
+        (SELECT pg_get_serial_sequence('public.fiok', 'id')) IS NOT NULL AS has_sequence,
+        EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'fiok_email_lower_key') AS has_email_index`)).rows[0];
+    if (!accountSchema.has_sequence || !accountSchema.has_email_index)
+      throw new Error('Missing database columns: fiok.id identity or unique e-mail index. Run node scripts/apply-account-migration.cjs (see DEPLOYMENT.md).');
     const users = await client.query('SELECT id FROM fiok WHERE id = $1', [id]);
     if (!users.rowCount) throw new Error('TEST_USER_ID does not match an existing fiok row.');
     const recipes = await client.query('SELECT count(*)::int AS count FROM recept');

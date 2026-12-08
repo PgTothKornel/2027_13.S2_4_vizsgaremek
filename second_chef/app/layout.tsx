@@ -7,7 +7,7 @@ export const metadata: Metadata = {
     "Second Chef – személyre szabott receptek abból, ami már otthon van.",
 };
 
-export const viewport: Viewport = { themeColor: "#304C53" };
+export const viewport: Viewport = { themeColor: "#1d3a40" };
 
 export default function RootLayout({
   children,
