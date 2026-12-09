@@ -2,7 +2,6 @@
 // built from dokumentacio/database/sqlDump.sql + seed.sql. Nothing touches a real database.
 // PGlite is a devDependency of the repository root (npm install in the root folder).
 
-/*
 import { readFileSync } from 'node:fs';
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import type { Server as HttpServer } from 'node:http';
@@ -26,7 +25,7 @@ async function freePort() {
 }
 
 /** null when PGlite is not installed, so the caller can skip with a clear message. */
-/*
+
 export async function startTestApi(): Promise<TestApi | null> {
   let pglite: typeof import('@electric-sql/pglite');
   let socket: typeof import('@electric-sql/pglite-socket');
@@ -80,9 +79,8 @@ export async function startTestApi(): Promise<TestApi | null> {
 }
 
 /** "sc_session=…" from a Set-Cookie list, ready to send back as a Cookie header. */
-/*
+
 export function sessionFrom(setCookie: string[]) {
   const header = setCookie.find(value => value.startsWith('sc_session='));
   return header?.split(';')[0];
 }
-*/
