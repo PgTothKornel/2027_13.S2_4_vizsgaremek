@@ -24,7 +24,10 @@ export default function ProfileView() {
   const search = dislikeQuery.trim().toLocaleLowerCase('hu');
   const suggestions = search && data ? data.ingredients
     .filter(item => !profile.dislikedIds.includes(item.id) && item.name.toLocaleLowerCase('hu').includes(search))
-    .slice(0, 8) : [];
+    // Exact name first, then names starting with the search, so Enter picks the obvious one.
+    .map(item => { const name = item.name.toLocaleLowerCase('hu'); return { item, rank: name === search ? 0 : name.startsWith(search) ? 1 : 2 }; })
+    .sort((a, b) => a.rank - b.rank || a.item.name.localeCompare(b.item.name, 'hu'))
+    .slice(0, 8).map(entry => entry.item) : [];
   const setDisliked = (dislikedIds: number[]) => setProfile(current => ({ ...current, dislikedIds }));
   const saveButton = (
     <button type="button" className="ed-button" disabled={saving || loading || !data || !canEdit}

@@ -19,14 +19,17 @@ export type ChefData = {
   recommendedIds: string[];
   /** How many recipes are hidden because they use a disliked ingredient. */
   hiddenByDislikes: number;
-  /** Added by the API: the signed-in account, or null while the shared demo account is in use. */
-  account?: { email: string } | null;
+  /** Added by the API: the signed-in account (demo: it is the shared TEST_USER_ID account), or null for guests. */
+  account?: { email: string; demo: boolean } | null;
   /** Added by the API for a signed-in account: its favourite recipe ids and shopping list. Null for guests. */
   saved?: SavedItems | null;
   /** Added by the API: guests may edit the shared demo account (GUEST_CAN_EDIT=1). */
   guestCanEdit?: boolean;
 };
 
-export type SavedItems = { favorites: string[]; shopping: ShoppingItem[] };
+/** A swipe decision: liked, or not wanted. */
+export type RatedRecipe = { id: string; liked: boolean };
+
+export type SavedItems = { favorites: string[]; shopping: ShoppingItem[]; ratings: RatedRecipe[] };
 
 export const defaultMacros: Profile['macros'] = [550, 35, 55, 20];

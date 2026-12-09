@@ -21,8 +21,8 @@ function itemBody(item: PantryItem, changes: Partial<PantryItem> = {}) {
   return {
     ingredientId: next.id,
     qty: next.qty,
-    unit: pantryUnits.includes(next.unit) ? next.unit : "db",
-    category: categories.includes(next.category) ? next.category : categories[0],
+    unit: next.unit === "" || pantryUnits.includes(next.unit) ? next.unit : "db",
+    category: categories.includes(next.category) ? next.category : "Egyéb",
     expires: next.expires,
     note: next.note,
   };
@@ -132,7 +132,7 @@ export default function PantryView() {
                           <strong>{item.name}</strong>
                           <small>{itemMeta(item, today)}</small>
                         </button>
-                        <span className="ed-shelf__qty">{item.qty === 0 ? "—" : <>{item.qty ?? "—"} {item.unit}</>}</span>
+                        <span className="ed-shelf__qty">{item.qty === 0 || item.qty === null ? "—" : `${item.qty} ${item.unit}`.trim()}</span>
                         {item.qty === 0 ? (
                           <button type="button" className="ed-shelf__used" disabled={!editable}
                             aria-label={`${item.name}: pótolva`} onClick={() => setEditing({ mode: "edit", item })}>Pótolva</button>
@@ -241,7 +241,7 @@ export default function PantryView() {
             </label>
             <label>
               Egység
-              <select name="unit" defaultValue={editingItem ? itemBody(editingItem).unit : "db"}>
+              <select name="unit" defaultValue={editingItem?.unit || "db"}>
                 {pantryUnits.map((unit) => (
                   <option key={unit}>{unit}</option>
                 ))}

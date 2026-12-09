@@ -359,12 +359,12 @@ Ebben a feladatban az értékelés még csak a memóriában él.
 A törlés eltávolítja a fiók összes kapcsolódó sorát (kamra, kedvencek, lista, vélemények, allergének), majd kijelentkeztet.
 
 **Elfogadási feltételek:**
-- [ ] Hibás régi jelszónál nincs csere, és a zárolás itt is működik
-- [ ] Törlés után a fiókhoz tartozó sor egyik táblában sem marad, és a süti törlődik
-- [ ] A `TEST_USER_ID` fiók nem törölhető
+- [x] Hibás régi jelszónál nincs csere, és a zárolás itt is működik
+- [x] Törlés után a fiókhoz tartozó sor egyik táblában sem marad, és a süti törlődik
+- [x] A `TEST_USER_ID` fiók nem törölhető
 
 **Ellenőrzés:**
-- [ ] Integrációs teszt mindhárom esetre
+- [x] Integrációs teszt mindhárom esetre
 
 **Függőség:** 6, 8
 **Fájlok:** `second_chef/app/lib/chef-api.ts`, `second_chef/app/components/account/AccountView.tsx`, `second_chef/tests/api.test.ts`
@@ -375,11 +375,11 @@ A törlés eltávolítja a fiók összes kapcsolódó sorát (kamra, kedvencek, 
 **Leírás:** A „Saját adataim letöltése” gomb JSON-t ad a fiók összes adatával (GDPR 20. cikk). Kell egy rövid adatkezelési tájékoztató és egy sütitájékoztató is (`#privacy` nézet), amely a láblécből és a regisztrációs űrlapról is elérhető. Mivel csak a működéshez szükséges sütit használjuk, beleegyezést kérő sáv nem kell, de ezt le kell írni.
 
 **Elfogadási feltételek:**
-- [ ] Az export csak a saját fiók adatait tartalmazza, jelszóhash nélkül
-- [ ] A tájékoztató felsorolja, milyen adatot tárolunk, miért, meddig, és hogyan lehet törölni
+- [x] Az export csak a saját fiók adatait tartalmazza, jelszóhash nélkül
+- [x] A tájékoztató felsorolja, milyen adatot tárolunk, miért, meddig, és hogyan lehet törölni
 
 **Ellenőrzés:**
-- [ ] Integrációs teszt: az exportban nincs `password` mező, és más fiók adata sincs benne
+- [x] Integrációs teszt: az exportban nincs `password` mező, és más fiók adata sincs benne
 
 **Függőség:** 17
 **Fájlok:** `second_chef/app/lib/chef-api.ts`, `second_chef/app/components/account/AccountView.tsx`, `second_chef/app/components/legal/PrivacyView.tsx`, `second_chef/app/page.tsx`
@@ -396,12 +396,12 @@ A törlés eltávolítja a fiók összes kapcsolódó sorát (kamra, kedvencek, 
 A talált hibák javítása is ebbe a feladatba tartozik.
 
 **Elfogadási feltételek:**
-- [ ] Minden interaktív elem elérhető Tabbal, és látható fókuszjelzést kap
-- [ ] Lighthouse akadálymentességi pontszám ≥ 95 a kezdőlapon és a Felfedezésen
-- [ ] Reduced motion módban nincs scroll-animáció és parallax
+- [x] Minden interaktív elem elérhető Tabbal, és látható fókuszjelzést kap
+- [x] Lighthouse akadálymentességi pontszám ≥ 95 a kezdőlapon és a Felfedezésen (Lighthouse 12, production build: mindkét oldalon 100, mobil és asztali beállítással)
+- [x] Reduced motion módban nincs scroll-animáció és parallax (headless Chrome emulációval mérve: 0 mozgó elem, 0 áttűnés, a borító 1,7 helyett 1 képernyőnyi)
 
 **Ellenőrzés:**
-- [ ] Lighthouse, kézi billentyűzetes bejárás, böngésző reduced-motion emulációja
+- [x] Lighthouse, kézi billentyűzetes bejárás, böngésző reduced-motion emulációja
 
 **Függőség:** nincs (érdemes a végén, a többi felület után)
 **Fájlok:** `second_chef/app/ui/app.css`, `second_chef/app/ui/magazine.css`, a talált komponensek

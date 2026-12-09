@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Recipe } from '@/app/lib/demo-data';
 import { findPhoto, photoFor } from "@/app/lib/issue-data";
 import { useChef } from "../SecondChefProvider";
 import RecipeCard from "./RecipeCard";
+import SwipeDeck from "./SwipeDeck";
 import { EmptyState, IssueStrip, ViewOpener } from "../app/Editorial";
 
 const filters = [
@@ -17,8 +18,17 @@ const fallbackDiscover = photoFor("Tenger gyümölcsei paella");
 const fallbackFavorites = photoFor("Tiramisu");
 
 export function DiscoverView() {
-  const { filter, setFilter, search, setSearch, recipes, data, loading, error, pantry } = useChef();
+  const { filter, setFilter, search, setSearch, recipes, data, loading, error, pantry, ratings, storedInAccount, refresh } = useChef();
   const [category, setCategory] = useState("");
+  const [mode, setMode] = useState<"list" | "deck">("list");
+  const ratingsAtOpen = useRef("");
+  function switchMode(next: "list" | "deck") {
+    if (next === mode) return;
+    if (next === "deck") ratingsAtOpen.current = JSON.stringify(ratings);
+    // Back to the list: reload the ranking if the account's decisions changed it.
+    else if (storedInAccount && JSON.stringify(ratings) !== ratingsAtOpen.current) void refresh();
+    setMode(next);
+  }
   const term = search.toLocaleLowerCase("hu");
   const list = recipes.filter(
     (recipe) =>
@@ -71,6 +81,10 @@ export function DiscoverView() {
               ))}
             </div>
           )}
+          <div className="ed-chips ed-mode" role="group" aria-label="Nézet">
+            <button type="button" className={mode === "list" ? "active" : ""} aria-pressed={mode === "list"} onClick={() => switchMode("list")}>▦ Lista</button>
+            <button type="button" className={mode === "deck" ? "active" : ""} aria-pressed={mode === "deck"} onClick={() => switchMode("deck")} disabled={!data}>♥ Ízlésteszt</button>
+          </div>
           <p className="ed-toolbar__count">
             <strong>{list.length}</strong> recept illik a szűrőkhöz{search && <> · keresés: „{search}”</>}
             {!!data?.hiddenByDislikes && <> · <a className="ed-link" href="#profile">{data.hiddenByDislikes} rejtve a kerülendők miatt</a></>}
@@ -85,6 +99,8 @@ export function DiscoverView() {
             </EmptyState>
             <IssueStrip />
           </>
+        ) : mode === "deck" ? (
+          <SwipeDeck key={`${filter}|${category}|${search}`} recipes={list} onExit={() => switchMode("list")} />
         ) : <>
           <section aria-labelledby="recommended-heading" className="ed-section">
             <div className="ed-section-head">

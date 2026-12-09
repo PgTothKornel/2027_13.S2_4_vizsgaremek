@@ -29,17 +29,29 @@ export async function loadChefData(id: number): Promise<ChefData> {
       select: { id: true, preferencia: true, makrocelok: true,
         huto: { include: { alapanyag: true }, orderBy: { alapanyag_id: 'asc' } },
         allergen_fiok_osszekoto: { select: { allergen_id: true } },
-        kerulendo_alapanyag: { select: { alapanyag_id: true }, orderBy: { alapanyag_id: 'asc' } } },
+        kerulendo_alapanyag: { select: { alapanyag_id: true }, orderBy: { alapanyag_id: 'asc' } },
+        recept_ertekeles: { select: { recept_id: true, tetszik: true } } },
     });
     if (!user) throw new Error('Configured test account does not exist');
-    const [rows, categories, allergens, ingredients] = await Promise.all([
+    const [rows, categories, allergens, ingredients, ratingCounts, reviews] = await Promise.all([
       tx.recept.findMany({ include: { Kategoria: true,
         recept_alapanyag_osszekoto: { include: { alapanyag: {
           include: { allergen_alapanyag_osszekoto: true } } } } } }),
       tx.kategoria.findMany({ orderBy: { id: 'asc' } }),
       tx.allergenek.findMany({ orderBy: { id: 'asc' } }),
       tx.alapanyag.findMany({ select: { id: true, nev: true }, orderBy: { nev: 'asc' } }),
+      // Only counts and review texts: never who rated or wrote them.
+      tx.recept_ertekeles.groupBy({ by: ['recept_id', 'tetszik'], _count: { _all: true } }),
+      tx.velemeny_receptrol.findMany({ select: { recept_id: true, velemeny: true }, orderBy: [{ recept_id: 'asc' }, { velemeny: 'asc' }] }),
     ]);
+    const feedback = new Map<number, { likes: number; dislikes: number; reviews: string[] }>();
+    const feedbackFor = (id: number) => {
+      let entry = feedback.get(id);
+      if (!entry) feedback.set(id, entry = { likes: 0, dislikes: 0, reviews: [] });
+      return entry;
+    };
+    for (const row of ratingCounts) feedbackFor(row.recept_id)[row.tetszik ? 'likes' : 'dislikes'] += row._count._all;
+    for (const row of reviews) feedbackFor(row.recept_id).reviews.push(row.velemeny);
     const allergenNames = new Map(allergens.map(item => [item.id, item.nev]));
     const pantry = user.huto.map(item => ({ id: item.alapanyag_id, name: item.alapanyag.nev,
       qty: item.mennyiseg, unit: item.egyseg ?? '', category: item.kategoria ?? 'Egyéb',
@@ -73,11 +85,14 @@ export async function loadChefData(id: number): Promise<ChefData> {
         ingredientIds: links.map(link => link.alapanyag_id),
         allergenIds,
         allergens: allergenIds.map(id => allergenNames.get(id)).filter((name): name is string => !!name),
+        feedback: feedback.get(row.id) ?? { likes: 0, dislikes: 0, reviews: [] },
         // The join table contains no recipe quantities: never invent amounts.
         ingredients: links.map(link => [link.alapanyag.nev, null, '', pantrySet.has(link.alapanyag_id)]),
       };
     });
-    const ranked = rankRecipes(candidates, pantryIds, user.preferencia, allergyIds, targets, { dislikedIds, expiringIds });
+    const ranked = rankRecipes(candidates, pantryIds, user.preferencia, allergyIds, targets, { dislikedIds, expiringIds,
+      likedRecipeIds: user.recept_ertekeles.filter(row => row.tetszik).map(row => String(row.recept_id)),
+      rejectedRecipeIds: user.recept_ertekeles.filter(row => !row.tetszik).map(row => String(row.recept_id)) });
     const allergySet = new Set(allergyIds);
     const dislikedSet = new Set(dislikedIds);
     const hiddenByDislikes = new Set(candidates

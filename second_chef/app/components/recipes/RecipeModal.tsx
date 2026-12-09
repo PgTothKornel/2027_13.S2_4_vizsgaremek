@@ -7,8 +7,11 @@ import { useChef } from "../SecondChefProvider";
 import Modal from "../Modal";
 
 function RecipeDetails({ recipe }: { recipe: Recipe }) {
-  const { favorites, toggleFavorite, shopping, addShoppingItems, notify, data } =
+  const { favorites, toggleFavorite, shopping, addShoppingItems, notify, data, ratings, rateRecipe } =
     useChef();
+  const myRating = ratings.find(item => item.id === recipe.id)?.liked;
+  const feedback = recipe.feedback;
+  const votes = feedback ? feedback.likes + feedback.dislikes : 0;
   const [servings, setServings] = useState(recipe.servings);
   const [imageFailed, setImageFailed] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -120,9 +123,34 @@ function RecipeDetails({ recipe }: { recipe: Recipe }) {
             </li>
           ))}
         </ul>
-        <p className="safety-note text-[.76rem] text-[#778487] mt-5 mx-0 mb-0">
+        <p className="safety-note text-[.76rem] text-[#5f6d70] mt-5 mx-0 mb-0">
           ● szerepel a kamrában · ○ hiányzik. A szükséges mennyiségek nincsenek megadva a recepthez.
         </p>
+        <section className="recipe-feedback" aria-labelledby="recipe-feedback-heading">
+          <h3 id="recipe-feedback-heading">Mások véleménye</h3>
+          {feedback === undefined ? (
+            <p>Ehhez a recepthez nincs értékelési adat.</p>
+          ) : votes ? (
+            <p className="recipe-feedback__score">
+              <strong>{Math.round((feedback.likes / votes) * 100)}%</strong> kedvelte
+              <span> · {feedback.likes} tetszik, {feedback.dislikes} nem kéri ({votes} értékelés)</span>
+            </p>
+          ) : (
+            <p>Még nincs értékelés.</p>
+          )}
+          {!!feedback?.reviews.length && (
+            <ul className="recipe-feedback__reviews">
+              {feedback.reviews.slice(0, 5).map((review, index) => <li key={index}><blockquote>„{review}”</blockquote></li>)}
+            </ul>
+          )}
+          <div className="recipe-feedback__mine" role="group" aria-label="A te értékelésed">
+            <span>Neked?</span>
+            <button type="button" aria-pressed={myRating === true} className={myRating === true ? "active" : ""}
+              onClick={() => rateRecipe(recipe.id, myRating === true ? null : true)}>♥ Tetszik</button>
+            <button type="button" aria-pressed={myRating === false} className={myRating === false ? "active" : ""}
+              onClick={() => rateRecipe(recipe.id, myRating === false ? null : false)}>✕ Nem kérem</button>
+          </div>
+        </section>
         {!!recipe.steps?.length && <section className="mt-6"><h3>Elkészítés</h3>
           <ol className="list-decimal pl-5 space-y-3">{recipe.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
         </section>}

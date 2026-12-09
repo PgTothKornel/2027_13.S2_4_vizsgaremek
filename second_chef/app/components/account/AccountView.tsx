@@ -4,6 +4,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { photoFor } from "@/app/lib/issue-data";
 import { isCommonPassword, passwordMinLength, passwordProblem, passwordRulesText } from "@/app/lib/password-rules";
 import { useChef } from "../SecondChefProvider";
+import AccountSettings from "./AccountSettings";
 
 type Mode = "login" | "register";
 const accountPhoto = photoFor("Pirított fésűkagyló karfiolpürével");
@@ -101,6 +102,7 @@ export default function AccountView() {
               {saving ? "Kijelentkezés…" : "Kijelentkezés"}
             </button>
             <p className="ed-muted ac__note">A {favorites.length} kedvenced és a bevásárlólistád a fiókodban van, bármelyik eszközről eléred.</p>
+            <AccountSettings demo={account.demo} />
           </section>
         ) : (
           <section className="ac__card">
@@ -152,6 +154,12 @@ export default function AccountView() {
                       value={confirm} onChange={event => setConfirm(event.target.value)} />
                   </label>
                 </>
+              )}
+              {mode === "register" && (
+                <p className="ac__rules">
+                  A regisztrációval elfogadod, hogy a fiókod adatait az <a href="#privacy">adatkezelési tájékoztató</a> szerint
+                  kezeljük. Csak a bejelentkezéshez szükséges sütit használjuk.
+                </p>
               )}
               {message && <p className="ac__error" role="alert">{message}</p>}
               <button type="submit" className="ed-button ac__submit" disabled={saving || loading}>

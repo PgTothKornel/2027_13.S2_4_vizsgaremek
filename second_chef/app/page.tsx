@@ -9,13 +9,14 @@ import PantryView from '@/app/components/pantry/PantryView';
 import ShoppingView from '@/app/components/shopping/ShoppingView';
 import ProfileView from '@/app/components/profile/ProfileView';
 import AccountView from '@/app/components/account/AccountView';
+import PrivacyView from '@/app/components/legal/PrivacyView';
 
 export default function Page() {
   return (
     <SecondChefProvider>
       <PageMotion />
       <SiteHeader />
-      <main>
+      <main id="fo-tartalom" tabIndex={-1}>
         <PageView name="home">
           <MagazineHome />
         </PageView>
@@ -25,6 +26,7 @@ export default function Page() {
         <PageView name="shopping"><ShoppingView /></PageView>
         <PageView name="profile"><ProfileView /></PageView>
         <PageView name="account"><AccountView /></PageView>
+        <PageView name="privacy"><PrivacyView /></PageView>
       </main>
       <MobileAppNav />
       <RecipeModal />

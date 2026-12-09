@@ -113,3 +113,34 @@ export function createAttemptLimiter(limit = 5, windowMs = 15 * 60 * 1000) {
     },
   };
 }
+
+function readPassword(value: unknown) {
+  if (typeof value !== 'string') throw new InputError(invalidDataMessage);
+  if (Buffer.byteLength(value) > passwordMaxBytes) throw new InputError('A jelszó legfeljebb 72 bájt lehet.');
+  return value;
+}
+
+/** { currentPassword, newPassword }: the new one must follow the registration rules and differ from the old one. */
+export function readPasswordChange(body: unknown) {
+  if (body === null || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 2) {
+    throw new InputError(invalidDataMessage);
+  }
+  const fields = body as Record<string, unknown>;
+  const currentPassword = readPassword(fields.currentPassword);
+  const newPassword = readPassword(fields.newPassword);
+  if (!currentPassword) throw new InputError('Add meg a jelenlegi jelszavad.');
+  const problem = passwordProblem(newPassword);
+  if (problem) throw new InputError(problem);
+  if (newPassword === currentPassword) throw new InputError('Az új jelszó nem lehet ugyanaz, mint a régi.');
+  return { currentPassword, newPassword };
+}
+
+/** { password }: the account's password, asked again before a destructive step such as deleting the account. */
+export function readPasswordConfirmation(body: unknown) {
+  if (body === null || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 1) {
+    throw new InputError(invalidDataMessage);
+  }
+  const password = readPassword((body as Record<string, unknown>).password);
+  if (!password) throw new InputError('Add meg a jelszavad.');
+  return password;
+}

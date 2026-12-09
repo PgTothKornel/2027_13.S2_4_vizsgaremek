@@ -79,6 +79,11 @@ export function SiteHeader() {
   const overCover = route === "home" && !scrolled && !menuOpen;
   return (
     <>
+      {/* The views live behind hash routes, so the skip link moves focus itself instead of changing the hash. */}
+      <a className="skip-link" href="#fo-tartalom" onClick={event => {
+        event.preventDefault();
+        document.getElementById("fo-tartalom")?.focus();
+      }}>Ugrás a tartalomra</a>
       <header className={`sc-header${overCover ? " is-over-cover" : ""}${menuOpen ? " is-menu-open" : ""}`}>
         <a className="sc-brand" href="#home" aria-label="Second Chef kezdőlap">
           <span className="sc-brand__mark" aria-hidden="true"><i /><i /></span>

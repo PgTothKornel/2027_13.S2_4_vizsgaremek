@@ -18,7 +18,7 @@ import {
   type Route,
   type ShoppingItem,
 } from "@/app/lib/demo-data";
-import type { ChefData, Profile } from '@/app/lib/chef-data';
+import type { ChefData, Profile, RatedRecipe } from '@/app/lib/chef-data';
 import { readApiResponse } from '@/app/lib/api-response';
 import { useSavedItems, type NewShoppingItem } from "./saved-items";
 
@@ -26,6 +26,10 @@ type ChefState = {
   route: Route;
   favorites: string[];
   toggleFavorite: (id: string) => void;
+  /** Swipe decisions; in the account when signed in, in this browser for guests. */
+  ratings: RatedRecipe[];
+  /** true = liked, false = not wanted, null = forget the decision (undo). */
+  rateRecipe: (id: string, liked: boolean | null) => void;
   /** Pantry and profile changes are allowed: signed in, or GUEST_CAN_EDIT on the server. */
   canEdit: boolean;
   /** Favourites and the shopping list live in the account (true) or in this browser (false). */
@@ -40,7 +44,8 @@ type ChefState = {
   addPantry: (item: { ingredientId: number; qty: number | null; unit: string; category: string; expires: string | null; note: string }) => Promise<boolean>;
   removePantry: (ingredientId: number) => Promise<boolean>;
   saveProfile: (profile: Profile) => Promise<boolean>;
-  account: { email: string } | null;
+  /** demo: the shared TEST_USER_ID account, which cannot be deleted or get a new password. */
+  account: { email: string; demo: boolean } | null;
   /** Signs in or registers; resolves to an error message, or null on success. */
   authenticate: (mode: "login" | "register", email: string, password: string) => Promise<string | null>;
   logout: () => Promise<void>;
@@ -166,14 +171,29 @@ export default function SecondChefProvider({
     },
     [],
   );
+  // A view change is not a page load: focus moves to the new view's heading, so keyboard and screen reader
+  // users start there instead of on the link they used. Runs after the new view is shown.
+  const focusHeading = useRef(false);
   useEffect(() => {
+    if (!focusHeading.current) return;
+    focusHeading.current = false;
+    const heading = document.querySelector<HTMLElement>(`[data-route="${route}"] h1`);
+    if (!heading) return;
+    if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+    heading.focus({ preventScroll: true });
+  }, [route]);
+  useEffect(() => {
+    let first = true;
     const updateRoute = () => {
       const hash = window.location.hash.slice(1);
       setRoute(
-        hash === "account" || navItems.some((item) => item.route === hash) ? (hash as Route) : "home",
+        hash === "account" || hash === "privacy" || navItems.some((item) => item.route === hash) ? (hash as Route) : "home",
       );
       setSelectedRecipe(null);
       window.scrollTo({ top: 0, behavior: "instant" });
+      // The first call is the page load; later ones are view changes, which move focus (see the effect above).
+      focusHeading.current = !first;
+      first = false;
     };
     updateRoute();
     window.addEventListener("hashchange", updateRoute);
@@ -185,6 +205,8 @@ export default function SecondChefProvider({
         route,
         favorites: saved.favorites,
         toggleFavorite: saved.toggleFavorite,
+        ratings: saved.ratings,
+        rateRecipe: saved.rateRecipe,
         canEdit: !!data?.account || !!data?.guestCanEdit,
         storedInAccount: saved.storedInAccount,
         pantry: data?.pantry ?? [],

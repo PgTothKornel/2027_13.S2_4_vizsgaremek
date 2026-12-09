@@ -11,7 +11,8 @@ export class SignInRequiredError extends Error {
 }
 
 export const invalidDataMessage = 'Ellenőrizd a megadott adatokat.';
-const pantryUnits = ['db', 'g', 'kg', 'ml', 'csomag'];
+/** '' = no unit (older items, or no quantity given). */
+const pantryUnits = ['', 'db', 'g', 'kg', 'ml', 'csomag'];
 
 function readFields(body: unknown, fields: string[]) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
@@ -193,4 +194,27 @@ export function readSavedImport(body: unknown) {
     return { ...readNewShoppingItem({ name, qty, source }), bought };
   });
   return { favorites: [...new Set(favorites)], shopping: items };
+}
+
+export const ratingLimit = 500;
+
+/**
+ * { ratings: [{ recipeId, liked }] }: liked is true (tetszik), false (nem kérem) or null (undo).
+ * One to five hundred entries; a later entry for the same recipe wins.
+ */
+export function readRatings(body: unknown) {
+  const { ratings } = readFields(body, ['ratings']);
+  if (!Array.isArray(ratings) || ratings.length < 1 || ratings.length > ratingLimit) {
+    throw new InputError(invalidDataMessage);
+  }
+  const byRecipe = new Map<number, boolean | null>();
+  for (const entry of ratings) {
+    const { recipeId, liked } = readFields(entry, ['recipeId', 'liked']);
+    if (!isPositiveInteger(recipeId) || (liked !== null && typeof liked !== 'boolean')) {
+      throw new InputError(invalidDataMessage);
+    }
+    byRecipe.delete(recipeId);
+    byRecipe.set(recipeId, liked);
+  }
+  return [...byRecipe].map(([recipeId, liked]) => ({ recipeId, liked }));
 }

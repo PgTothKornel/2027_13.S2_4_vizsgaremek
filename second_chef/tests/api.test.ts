@@ -35,7 +35,7 @@ describe('chef API', { concurrency: false }, () => {
 
     const data = await api!.call('/api/chef', { cookie: created.cookie });
     assert.equal(data.status, 200);
-    assert.deepEqual(data.body.account, { email: 'uj.felhasznalo@example.hu' });
+    assert.deepEqual(data.body.account, { email: 'uj.felhasznalo@example.hu', demo: false });
     assert.equal(data.body.userId, 5);
     assert.deepEqual(data.body.pantry, [], 'a new account starts with an empty pantry');
   });
@@ -248,5 +248,200 @@ describe('chef API', { concurrency: false }, () => {
 
     const malformed = await api!.call('/api/chef/saved/import', { method: 'POST', cookie, body: { favorites: ['x'], shopping: [] } });
     assert.equal(malformed.status, 400);
+  });
+test('a pantry item can be edited, marked as used up and given an expiry date and note', async t => {
+    if (!ready(t)) return;
+    const cookie = (await register('lejarat@example.hu')).cookie;
+    const post = (body: object) => api!.call('/api/chef/pantry', { method: 'POST', body, cookie });
+    assert.equal((await post(pantryItem(30))).status, 200);
+
+    const edited = { ...pantryItem(30), qty: 1, unit: 'kg', expires: '2030-01-31', note: '  felbontva ' };
+    assert.equal((await post(edited)).status, 200);
+    let item = (await api!.call('/api/chef', { cookie })).body.pantry[0];
+    assert.deepEqual([item.qty, item.unit, item.expires, item.note], [1, 'kg', '2030-01-31', 'felbontva']);
+
+    assert.equal((await post({ ...edited, qty: 0 })).status, 200);
+    const data = (await api!.call('/api/chef', { cookie })).body;
+    item = data.pantry[0];
+    assert.equal(item.qty, 0, 'a used-up item stays on the list');
+    const name = item.name as string;
+    assert.ok(data.recipes.every((recipe: { ingredients: [string, null, string, boolean][] }) =>
+      recipe.ingredients.every(([ingredient, , , has]) => ingredient !== name || !has)), 'a used-up item does not count as available');
+
+    assert.equal((await post({ ...edited, expires: '2030-02-30' })).status, 400);
+    assert.equal((await post({ ...edited, note: 'x'.repeat(161) })).status, 400);
+    const { note: _note, ...withoutNote } = edited;
+    assert.equal((await post(withoutNote)).status, 400);
+  });
+
+  test('avoided ingredients hide recipes and are counted', async t => {
+    if (!ready(t)) return;
+    const cookie = (await register('kerulendo@example.hu')).cookie;
+    const before = (await api!.call('/api/chef', { cookie })).body;
+    assert.equal(before.hiddenByDislikes, 0);
+    const name = before.recipes[0].ingredients[0][0] as string;
+    const ingredient = before.ingredients.find((item: { name: string }) => item.name === name);
+    const using = (recipes: { ingredients: [string][] }[]) => recipes.filter(recipe => recipe.ingredients.some(([n]) => n === name)).length;
+    const count = using(before.recipes);
+    assert.ok(count > 0);
+
+    const profile = { ...before.profile, dislikedIds: [ingredient.id] };
+    assert.equal((await api!.call('/api/chef/profile', { method: 'PATCH', body: profile, cookie })).status, 200);
+    const after = (await api!.call('/api/chef', { cookie })).body;
+    assert.deepEqual(after.profile.dislikedIds, [ingredient.id]);
+    assert.equal(using(after.recipes), 0);
+    assert.equal(after.hiddenByDislikes, count);
+    assert.equal(after.recipes.length, before.recipes.length - count);
+
+    const unknown = await api!.call('/api/chef/profile', { method: 'PATCH', body: { ...profile, dislikedIds: [999999] }, cookie });
+    assert.equal(unknown.status, 400);
+  });
+
+  test('recipes carry allergen names and full nutrition', async t => {
+    if (!ready(t)) return;
+    const { recipes } = (await api!.call('/api/chef')).body;
+    assert.ok(recipes.every((recipe: { allergens: unknown }) => Array.isArray(recipe.allergens)));
+    assert.ok(recipes.some((recipe: { allergens: string[] }) => recipe.allergens.length > 0));
+    assert.ok(recipes.some((recipe: { carbs: number | null; fat: number | null }) => recipe.carbs !== null && recipe.fat !== null));
+    assert.ok(recipes.every((recipe: object) => !('ingredientIds' in recipe) && !('allergenIds' in recipe)));
+  });
+
+  test('recipe feedback shows counts and review texts without account data', async t => {
+    if (!ready(t)) return;
+    const response = await api!.call('/api/chef');
+    const curry = response.body.recipes.find((recipe: { id: string }) => recipe.id === '7');
+    assert.deepEqual([curry.feedback.likes, curry.feedback.dislikes], [2, 1]);
+    assert.equal(curry.feedback.reviews.length, 1);
+    assert.ok(response.body.recipes.every((recipe: { feedback: object }) =>
+      Object.keys(recipe.feedback).sort().join() === 'dislikes,likes,reviews'));
+    const text = JSON.stringify(response.body.recipes);
+    assert.ok(!/fiok_id|@example\.hu|"email"/.test(text), 'no account ids or e-mail addresses');
+  });
+
+  test('swipe ratings are saved per account, can be changed or undone, and reorder the recipes', async t => {
+    if (!ready(t)) return;
+    const rate = (ratings: object[], cookie?: string) => api!.call('/api/chef/ratings', { method: 'POST', body: { ratings }, cookie });
+    assert.equal((await rate([{ recipeId: 1, liked: true }])).status, 401, 'guests keep ratings in the browser');
+
+    const cookie = (await register('izles@example.hu')).cookie;
+    const before = (await api!.call('/api/chef', { cookie })).body;
+    assert.deepEqual(before.saved.ratings, []);
+    const first = before.recipes[0].id as string;
+
+    const saved = await rate([{ recipeId: Number(first), liked: false }, { recipeId: 7, liked: true }, { recipeId: 999999, liked: true }], cookie);
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.body.ratings.map((r: { id: string; liked: boolean }) => [r.id, r.liked]).sort(),
+      [[first, false], ['7', true]].sort(), 'unknown recipes are skipped');
+
+    const after = (await api!.call('/api/chef', { cookie })).body;
+    assert.equal(after.recipes.at(-1).id, first, 'a rejected recipe moves to the end');
+    assert.ok(!after.recommendedIds.includes(first));
+    assert.notDeepEqual(after.recipes.map((r: { id: string }) => r.id), before.recipes.map((r: { id: string }) => r.id));
+
+    await rate([{ recipeId: 7, liked: false }], cookie);
+    await rate([{ recipeId: Number(first), liked: null }], cookie);
+    const changed = (await api!.call('/api/chef', { cookie })).body.saved.ratings;
+    assert.deepEqual(changed, [{ id: '7', liked: false }], 'overwritten and undone');
+
+    const other = (await register('masik-izles@example.hu')).cookie;
+    assert.deepEqual((await api!.call('/api/chef', { cookie: other })).body.saved.ratings, [], 'another account sees none');
+    assert.equal((await rate([{ recipeId: 7, liked: 'igen' }], cookie)).status, 400);
+  });
+  test('a password change needs the current password, follows the rules and shares the login lockout', async t => {
+    if (!ready(t)) return;
+    const change = (body: object, cookie?: string) => api!.call('/api/chef/auth/password', { method: 'POST', body, cookie });
+    const login = (password: string) => api!.call('/api/chef/auth/login', { method: 'POST', body: { email: 'jelszocsere@example.hu', password } });
+    const cookie = (await register('jelszocsere@example.hu')).cookie;
+    const hash = async () => (await api!.query(`SELECT password FROM fiok WHERE email = 'jelszocsere@example.hu'`))[0].password;
+    const original = await hash();
+
+    assert.equal((await change({ currentPassword: 'Fuszerkert42', newPassword: 'UjKonyha2027' })).status, 401, 'guests have no password to change');
+    const wrong = await change({ currentPassword: 'Rossz123456', newPassword: 'UjKonyha2027' }, cookie);
+    assert.equal(wrong.status, 400);
+    assert.match(wrong.body.error, /Hibás jelszó/);
+    assert.equal(await hash(), original, 'a wrong current password changes nothing');
+    assert.match((await change({ currentPassword: 'Fuszerkert42', newPassword: 'rovid1' }, cookie)).body.error, /legalább 10/);
+    assert.match((await change({ currentPassword: 'Fuszerkert42', newPassword: 'Fuszerkert42' }, cookie)).body.error, /ugyanaz/);
+    assert.equal((await change({ currentPassword: 'Fuszerkert42', newPassword: 'UjKonyha2027' }, cookie)).status, 200);
+    assert.notEqual(await hash(), original);
+    assert.equal((await login('Fuszerkert42')).status, 400, 'the old password no longer works');
+    assert.equal((await login('UjKonyha2027')).status, 200);
+
+    for (let i = 0; i < 5; i++) await change({ currentPassword: `Rossz${i}abcdef`, newPassword: 'Masodik20271' }, cookie);
+    const locked = await change({ currentPassword: 'UjKonyha2027', newPassword: 'Masodik20271' }, cookie);
+    assert.match(locked.body.error, /Túl sok/, 'locked even with the right password');
+    assert.match((await login('UjKonyha2027')).body.error, /Túl sok/, 'the lockout is shared with login');
+
+    const anna = sessionFrom((await api!.call('/api/chef/auth/login', { method: 'POST', body: demo })).setCookie);
+    assert.match((await change({ currentPassword: demo.password, newPassword: 'UjKonyha2027' }, anna)).body.error, /bemutatófiók/);
+  });
+
+  test('deleting an account removes every row that belongs to it and clears the cookie', async t => {
+    if (!ready(t)) return;
+    const created = await register('torles@example.hu');
+    const cookie = created.cookie;
+    const [{ id }] = await api!.query(`SELECT id FROM fiok WHERE email = 'torles@example.hu'`);
+    await api!.call('/api/chef/pantry', { method: 'POST', body: pantryItem(30), cookie });
+    await api!.call('/api/chef/profile', { method: 'PATCH', body: { preference: 'Leves', allergyIds: [1], dislikedIds: [2], macros: [2000, 120, 200, 60] }, cookie });
+    await api!.call('/api/chef/favorites', { method: 'POST', body: { recipeId: 3 }, cookie });
+    await api!.call('/api/chef/shopping', { method: 'POST', body: { items: [{ name: 'Liszt', qty: '1 kg', source: '' }] }, cookie });
+    await api!.call('/api/chef/ratings', { method: 'POST', body: { ratings: [{ recipeId: 7, liked: true }] }, cookie });
+    await api!.query(`INSERT INTO velemeny_receptrol (fiok_id, recept_id, velemeny) VALUES ($1, 7, 'Finom volt')`, [id]);
+    await api!.query(`INSERT INTO velemeny_alapanyagrol (fiok_id, alapanyag_id, velemeny) VALUES ($1, 2, 'Nem szeretem')`, [id]);
+    const tables = { huto: 'profil_id', allergen_fiok_osszekoto: 'fiok_id', kerulendo_alapanyag: 'fiok_id', kedvenc: 'fiok_id',
+      bevasarlo_tetel: 'fiok_id', recept_ertekeles: 'fiok_id', velemeny_receptrol: 'fiok_id', velemeny_alapanyagrol: 'fiok_id', fiok: 'id' };
+    const rows = async (): Promise<Record<string, number>> => Object.fromEntries(await Promise.all(Object.entries(tables).map(async ([table, column]) =>
+      [table, (await api!.query(`SELECT count(*)::int AS n FROM "${table}" WHERE "${column}" = $1`, [id]))[0].n])));
+    assert.ok(Object.values(await rows()).every(count => count > 0), 'the account has data in every table');
+    const othersBefore = (await api!.query(`SELECT count(*)::int AS n FROM recept_ertekeles WHERE fiok_id <> $1`, [id]))[0].n;
+
+    const remove = (body: object, withCookie?: string) => api!.call('/api/chef/account', { method: 'DELETE', body, cookie: withCookie });
+    assert.equal((await remove({ password: 'Fuszerkert42' })).status, 401);
+    const wrong = await remove({ password: 'Rossz1234567' }, cookie);
+    assert.equal(wrong.status, 400);
+    assert.equal((await rows()).fiok, 1, 'a wrong password deletes nothing');
+
+    const deleted = await remove({ password: 'Fuszerkert42' }, cookie);
+    assert.equal(deleted.status, 200);
+    assert.match(deleted.setCookie.join(';'), /sc_session=;.*Max-Age=0/, 'signed out');
+    assert.deepEqual(Object.values(await rows()), Object.values(tables).map(() => 0), 'no row is left in any table');
+    assert.equal((await api!.query(`SELECT count(*)::int AS n FROM recept_ertekeles WHERE fiok_id <> $1`, [id]))[0].n, othersBefore,
+      'other accounts keep their data');
+    assert.equal((await api!.call('/api/chef', { cookie })).body.account, null, 'the old cookie no longer signs in');
+    const again = await api!.call('/api/chef/auth/login', { method: 'POST', body: { email: 'torles@example.hu', password: 'Fuszerkert42' } });
+    assert.equal(again.status, 400);
+  });
+
+  test('the shared demo account cannot be deleted', async t => {
+    if (!ready(t)) return;
+    const anna = sessionFrom((await api!.call('/api/chef/auth/login', { method: 'POST', body: demo })).setCookie);
+    assert.equal((await api!.call('/api/chef', { cookie: anna })).body.account.demo, true);
+    const refused = await api!.call('/api/chef/account', { method: 'DELETE', body: { password: demo.password }, cookie: anna });
+    assert.equal(refused.status, 400);
+    assert.match(refused.body.error, /bemutatófiók/);
+    assert.equal((await api!.query('SELECT count(*)::int AS n FROM fiok WHERE id = 1'))[0].n, 1);
+  });
+
+  test('the data export holds the own account only, without the password', async t => {
+    if (!ready(t)) return;
+    assert.equal((await api!.call('/api/chef/account/export')).status, 401);
+    const cookie = (await register('export@example.hu')).cookie;
+    const other = (await register('export-masik@example.hu')).cookie;
+    await api!.call('/api/chef/pantry', { method: 'POST', body: { ...pantryItem(30), expires: '2030-05-01', note: 'saját jegyzet' }, cookie });
+    await api!.call('/api/chef/favorites', { method: 'POST', body: { recipeId: 3 }, cookie });
+    await api!.call('/api/chef/ratings', { method: 'POST', body: { ratings: [{ recipeId: 7, liked: false }] }, cookie });
+    await api!.call('/api/chef/pantry', { method: 'POST', body: { ...pantryItem(31), note: 'masik-titok' }, cookie: other });
+    await api!.call('/api/chef/favorites', { method: 'POST', body: { recipeId: 5 }, cookie: other });
+
+    const exported = await api!.call('/api/chef/account/export', { cookie });
+    assert.equal(exported.status, 200);
+    const text = JSON.stringify(exported.body);
+    assert.equal(exported.body.account.email, 'export@example.hu');
+    assert.deepEqual(exported.body.pantry.map((item: { ingredient: { id: number }; expires: string; note: string }) =>
+      [item.ingredient.id, item.expires, item.note]), [[30, '2030-05-01', 'saját jegyzet']]);
+    assert.deepEqual(exported.body.favorites.map((item: { recipe: { id: number } }) => item.recipe.id), [3]);
+    assert.deepEqual(exported.body.ratings.map((item: { recipe: { id: number }; liked: boolean }) => [item.recipe.id, item.liked]), [[7, false]]);
+    assert.doesNotMatch(text, /password|\$2[aby]\$/i, 'no password field and no hash');
+    assert.doesNotMatch(text, /export-masik|masik-titok|kovacs\.anna/, 'nothing from another account');
   });
 });

@@ -3,11 +3,13 @@ export type Recipe = { id: string; title: string; type: string; time: number; kc
   /** Per serving, from the database; null when not recorded. */
   carbs?: number | null; fat?: number | null; fiber?: number | null;
   /** Allergen names of the recipe's ingredients. */
-  allergens?: string[] };
+  allergens?: string[];
+  /** What all users said: swipe likes/dislikes and anonymous text reviews. No account data. */
+  feedback?: { likes: number; dislikes: number; reviews: string[] } };
 /** qty 0 means used up; expires is 'YYYY-MM-DD' or null. */
 export type PantryItem = { id: number; name: string; qty: number | null; unit: string; category: string; expires: string | null; note: string };
 export type ShoppingItem = { id: number; name: string; qty: string; source: string; bought: boolean };
-export type Route = 'home' | 'discover' | 'pantry' | 'favorites' | 'shopping' | 'profile' | 'account';
+export type Route = 'home' | 'discover' | 'pantry' | 'favorites' | 'shopping' | 'profile' | 'account' | 'privacy';
 export const recipes: Recipe[] = [
   {id:'shakshuka',title:'Shakshuka fetával',type:'Egytál · húsmentes',time:30,kcal:430,protein:22,match:86,image:demoRecipeImages.shakshuka,tags:['quick','vegetarian'],servings:2,ingredients:[['Tojás',4,'db',true],['Paradicsom',500,'g',true],['Kaliforniai paprika',1,'db',true],['Feta',80,'g',false],['Koriander',1,'csokor',false]],description:'Fűszeres paradicsomos-paprikás ragu buggyantott tojásokkal, morzsolt fetával és friss korianderrel.'},
   {id:'salmon',title:'Miso-mázas lazac gyömbéres pak choi-jal',type:'Halas étel · magas fehérje',time:25,kcal:480,protein:36,match:72,image:demoRecipeImages.salmon,tags:['quick','high-protein'],servings:2,ingredients:[['Lazacfilé',300,'g',false],['Miso paszta',40,'g',false],['Pak choi',2,'db',false],['Gyömbér',20,'g',true],['Szezámmag',10,'g',true]],description:'Karamellizált, miso-mázas lazacfilé gyömbéres párolt pak choi-jal és pirított szezámmal.'},
@@ -38,4 +40,5 @@ export const navItems = [
  {route:'discover', label:'Felfedezés', icon:'✦'}, {route:'pantry', label:'Kamrám', icon:'▦'},
  {route:'favorites', label:'Kedvencek', icon:'♡'}, {route:'shopping', label:'Lista', icon:'✓'}, {route:'profile', label:'Profil', icon:'◉'}
 ] as const;
-export const categories = ['Zöldség és gyümölcs', 'Hűtő', 'Szárazáru', 'Fűszerek'];
+/** Pantry shelves. 'Egyéb' also holds older items saved without a category. */
+export const categories = ['Zöldség és gyümölcs', 'Hűtő', 'Szárazáru', 'Fűszerek', 'Egyéb'];

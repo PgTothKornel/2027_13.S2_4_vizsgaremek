@@ -1,11 +1,11 @@
 "use client";
 
-// Favourite recipes and the shopping list. A guest keeps them in this browser (localStorage); a signed-in
+// Favourite recipes, the shopping list and swipe ratings. A guest keeps them in this browser (localStorage); a signed-in
 // account keeps them on the server (/api/chef/favorites, /api/chef/shopping). Changes show at once and are
 // undone if the server refuses them. On sign-in, what the guest saved locally moves into the account.
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { defaultShopping, type ShoppingItem } from "@/app/lib/demo-data";
-import type { SavedItems } from "@/app/lib/chef-data";
+import type { RatedRecipe, SavedItems } from "@/app/lib/chef-data";
 import { readApiResponse } from "@/app/lib/api-response";
 
 export type NewShoppingItem = { name: string; qty: string; source: string };
@@ -50,11 +50,13 @@ const isSampleItem = (item: ShoppingItem) =>
 export function useSavedItems(serverSaved: SavedItems | null | undefined, notify: (text: string) => void) {
   const [localFavorites, setLocalFavorites] = useStoredState<string[]>("favorites", []);
   const [localShopping, setLocalShopping] = useStoredState<ShoppingItem[]>("shopping", []);
+  const [localRatings, setLocalRatings] = useStoredState<RatedRecipe[]>("ratings", []);
   const [saved, setSaved] = useState<SavedItems | null>(null);
   useEffect(() => setSaved(serverSaved ?? null), [serverSaved]);
 
   const favorites = saved ? saved.favorites : localFavorites;
   const shopping = saved ? saved.shopping : localShopping;
+  const ratings = saved ? saved.ratings : localRatings;
 
   /** Applies a change at once; if the server refuses it, restores the previous list and says why. */
   function optimistic(change: (current: SavedItems) => SavedItems, request: () => Promise<unknown>, failure: string) {
@@ -128,6 +130,17 @@ export function useSavedItems(serverSaved: SavedItems | null | undefined, notify
       () => send("shopping", "DELETE", { bought: true }), "A törlés nem sikerült.");
   }
 
+  /** Swipe decision: true = liked, false = not wanted, null = undo. */
+  function rateRecipe(id: string, liked: boolean | null) {
+    const apply = (list: RatedRecipe[]) => [...list.filter(item => item.id !== id), ...(liked === null ? [] : [{ id, liked }])];
+    if (!saved) {
+      setLocalRatings(apply);
+      return;
+    }
+    optimistic(current => ({ ...current, ratings: apply(current.ratings) }),
+      () => send("ratings", "POST", { ratings: [{ recipeId: Number(id), liked }] }), "Az értékelés mentése nem sikerült.");
+  }
+
   /** Right after sign-in: moves the guest's local favourites and list into the account, then empties them. */
   const importLocal = useCallback(async () => {
     const favoriteIds = localFavorites.map(Number).filter(id => Number.isSafeInteger(id) && id > 0);
@@ -139,15 +152,22 @@ export function useSavedItems(serverSaved: SavedItems | null | undefined, notify
         source: String(item.source ?? "").trim().slice(0, 255),
         bought: !!item.bought,
       }));
-    if (!favoriteIds.length && !items.length) return 0;
-    await send("saved/import", "POST", { favorites: favoriteIds.slice(0, 500), shopping: items.slice(0, 300) });
+    const rated = localRatings
+      .filter(item => typeof item?.liked === "boolean" && Number.isSafeInteger(Number(item.id)) && Number(item.id) > 0)
+      .slice(-500).map(item => ({ recipeId: Number(item.id), liked: item.liked }));
+    if (!favoriteIds.length && !items.length && !rated.length) return 0;
+    if (favoriteIds.length || items.length) {
+      await send("saved/import", "POST", { favorites: favoriteIds.slice(0, 500), shopping: items.slice(0, 300) });
+    }
+    if (rated.length) await send("ratings", "POST", { ratings: rated });
     setLocalFavorites([]);
     setLocalShopping([]);
-    return favoriteIds.length + items.length;
-  }, [localFavorites, localShopping, setLocalFavorites, setLocalShopping]);
+    setLocalRatings([]);
+    return favoriteIds.length + items.length + rated.length;
+  }, [localFavorites, localShopping, localRatings, setLocalFavorites, setLocalShopping, setLocalRatings]);
 
   return {
-    favorites, shopping, toggleFavorite, addShoppingItems, setShoppingBought, removeShoppingItem, clearBoughtShopping,
+    favorites, shopping, ratings, rateRecipe, toggleFavorite, addShoppingItems, setShoppingBought, removeShoppingItem, clearBoughtShopping,
     importLocal, storedInAccount: !!saved,
   };
 }

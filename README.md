@@ -8,10 +8,12 @@ A Second Chef receptajánló webalkalmazás. A felhasználó megadja, mi van ott
 
 - Magazin stílusú kezdőlap, válogatott receptekkel
 - Felfedezés: személyre szabott ajánlás, keresés, gyors- és kategóriaszűrők
-- Kamra: alapanyagok polconként, mennyiséggel és egységgel
+- Kamra: alapanyagok polconként, mennyiséggel, egységgel, lejárati dátummal és megjegyzéssel; „Hamarosan lejár” lista
+- Ízlésteszt: receptkártyák húzással vagy billentyűvel, a döntések alakítják az ajánlást; mások véleménye a receptlapon
 - Kedvencek és bevásárlólista
-- Profil: kedvelt kategória, allergének, makrócélok
-- Bejelentkezés és regisztráció (bcrypt jelszóhash, aláírt munkamenet-süti)
+- Profil: kedvelt kategória, allergének, kerülendő alapanyagok, makrócélok
+- Fiók: bejelentkezés, regisztráció, jelszócsere, saját adatok letöltése (JSON), fióktörlés (bcrypt jelszóhash, aláírt munkamenet-süti)
+- Adatkezelési és sütitájékoztató (`#privacy`), billentyűzettel bejárható felület, csökkentett mozgás támogatása
 
 ## Technológia
 

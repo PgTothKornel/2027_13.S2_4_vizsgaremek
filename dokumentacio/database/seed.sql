@@ -910,6 +910,15 @@ INSERT INTO "velemeny_receptrol" ("fiok_id", "recept_id", "velemeny") VALUES
 (1, 56, 'Az egész család imádta, a pirult rizs alja a legjobb rész.');
 
 -- ---------------------------------------------------------------------
+-- Ízlés-értékelések (Ízlésteszt). Csak a 2–4. demófióknál, hogy az 1-es
+-- (közös bemutató) fiók ajánlási sorrendjét ne befolyásolják.
+-- ---------------------------------------------------------------------
+INSERT INTO "recept_ertekeles" ("fiok_id", "recept_id", "tetszik") VALUES
+(2, 7, TRUE), (2, 5, TRUE), (2, 11, TRUE), (2, 12, TRUE), (2, 19, TRUE), (2, 2, FALSE), (2, 13, FALSE),
+(3, 8, TRUE), (3, 3, TRUE), (3, 45, TRUE), (3, 49, TRUE), (3, 46, TRUE), (3, 7, TRUE), (3, 9, FALSE),
+(4, 41, TRUE), (4, 9, TRUE), (4, 52, TRUE), (4, 29, TRUE), (4, 33, TRUE), (4, 7, FALSE), (4, 5, TRUE);
+
+-- ---------------------------------------------------------------------
 -- Vélemények alapanyagokról
 -- ---------------------------------------------------------------------
 INSERT INTO "velemeny_alapanyagrol" ("fiok_id", "alapanyag_id", "velemeny") VALUES

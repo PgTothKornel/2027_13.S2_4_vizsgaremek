@@ -29,6 +29,7 @@ async function main() {
     const required = { fiok: ['id', 'preferencia', 'makrocelok'],
       huto: ['profil_id', 'alapanyag_id', 'mennyiseg', 'egyseg', 'kategoria', 'lejarat', 'megjegyzes'],
       kerulendo_alapanyag: ['fiok_id', 'alapanyag_id'],
+      recept_ertekeles: ['fiok_id', 'recept_id', 'tetszik'],
       recept: ['id'], Kategoria: ['id'], alapanyag: ['id'], allergenek: ['id'],
       allergen_fiok_osszekoto: ['fiok_id', 'allergen_id'],
       allergen_alapanyag_osszekoto: ['alapanyag_id', 'allergen_id'],

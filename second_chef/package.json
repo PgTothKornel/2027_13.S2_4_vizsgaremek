@@ -8,7 +8,7 @@
     "prebuild": "prisma generate",
     "test": "node --import tsx --test tests/*.test.ts",
     "db:setup": "node scripts/setup-db.cjs",
-    "db:migrate": "node scripts/apply-recommendation-migration.cjs && node scripts/apply-account-migration.cjs && node scripts/apply-saved-items-migration.cjs && node scripts/apply-pantry-details-migration.cjs",
+    "db:migrate": "node scripts/apply-recommendation-migration.cjs && node scripts/apply-account-migration.cjs && node scripts/apply-saved-items-migration.cjs && node scripts/apply-pantry-details-migration.cjs && node scripts/apply-ratings-migration.cjs",
     "check:deployment": "node scripts/check-deployment.cjs"
   },
   "dependencies": {

@@ -6,7 +6,7 @@
   --sc-surface: #f8f9f6;
   --sc-ink: #15262a;
   --sc-ink-soft: #4a5b5d;
-  --sc-accent: #c9432c;
+  --sc-accent: #bd3f29;
   --sc-accent-ink: #ffffff;
   --sc-font-display: "Instrument Serif", Georgia, serif;
   --sc-font-text: "DM Sans", Arial, sans-serif;
@@ -14,7 +14,7 @@
   --mag-paper: #eef0eb;
   --mag-ink: #15262a;
   --mag-ink-soft: #4a5b5d;
-  --mag-tomato: #c9432c;
+  --mag-tomato: #bd3f29; /* 4.7:1 on paper, 5.4:1 under white text: AA for small text (was #c9432c, 4.2:1) */
   --mag-tomato-light: #ff7a5c;
   --mag-teal: #1d3a40;
   --mag-rule: rgba(21, 38, 42, 0.18);
@@ -276,7 +276,8 @@
 
 /* ---- 6. Biztonság előbb ------------------------------------------------ */
 .mag-safety { background: var(--mag-tomato); color: #fff8f4; padding-block: clamp(90px, 12vw, 170px); }
-.mag-safety .mag-kicker { color: #15262a; }
+/* Dark ink on tomato is only 2.9:1, so small text here stays light (5.4:1). */
+.mag-safety .mag-kicker { color: #fff8f4; }
 .mag-safety__title {
   margin: 0;
   max-width: 11ch;
@@ -289,8 +290,8 @@
 .mag-safety__cols { margin-top: 56px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px 40px; }
 .mag-safety__cols p { margin: 0; padding-top: 16px; border-top: 1px solid rgba(255, 248, 244, 0.5); line-height: 1.6; }
 .mag-safety__cols strong { display: block; margin-bottom: 6px; font-family: var(--font-display); font-weight: 400; font-size: 1.7rem; }
-.mag-safety__list { margin: 48px 0 0; font-size: 0.86rem; line-height: 1.7; color: rgba(255, 248, 244, 0.86); }
-.mag-safety__list span { font-weight: 700; color: #15262a; }
+.mag-safety__list { margin: 48px 0 0; font-size: 0.86rem; line-height: 1.7; color: #fff8f4; }
+.mag-safety__list span { font-weight: 700; color: #fff8f4; }
 
 /* ---- 7. Hátsó borító --------------------------------------------------- */
 .mag-back { background: #0f1c1f; color: #eef0eb; padding-block: clamp(100px, 14vw, 200px) 40px; }
@@ -365,4 +366,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mag-button, .mag-chip span { transition: none; }
+  /* No scroll-linked fades either: cue text is simply there (the peak is a flow act in this mode, see MagazineHome). */
+  .mag [data-sc-cue] { opacity: 1 !important; }
 }

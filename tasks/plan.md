@@ -62,31 +62,31 @@ Részletek, elfogadási feltételek és ellenőrzés: [`todo.md`](todo.md).
 - [x] Vendég nem tud írni, belépés után a helyi kedvencei átkerülnek
 
 ### 3. fázis: Kamra és receptek
-- [ ] 10. Kamra: tétel szerkesztése, „elfogyott” jelölés
-- [ ] 11. Kamra: lejárati dátum és megjegyzés, hamarosan lejáró tételek kiemelése
-- [ ] 12. Receptlap: allergének, nehézség, teljes idő, tápérték adagonként és összesen
-- [ ] 13. Profil: nem kedvelt alapanyagok kizárása az ajánlásból
+- [x] 10. Kamra: tétel szerkesztése, „elfogyott” jelölés
+- [x] 11. Kamra: lejárati dátum és megjegyzés, hamarosan lejáró tételek kiemelése
+- [x] 12. Receptlap: allergének, nehézség, teljes idő, tápérték adagonként és összesen
+- [x] 13. Profil: nem kedvelt alapanyagok kizárása az ajánlásból
 
 ### Ellenőrzőpont: Kamra és receptek
-- [ ] A kamra-folyamat végig működik mobilon is
-- [ ] Az ajánlás figyelembe veszi a lejáratot és a kizárásokat
+- [x] A kamra-folyamat végig működik mobilon is
+- [x] Az ajánlás figyelembe veszi a lejáratot és a kizárásokat
 
 ### 4. fázis: Ízlés és visszajelzés
-- [ ] 14. Swipe-os receptválasztó (felület, visszavonás, listamód)
-- [ ] 15. Swipe-értékelések mentése és bekötése az ajánlásba
-- [ ] 16. Vélemények megjelenítése a receptlapon
+- [x] 14. Swipe-os receptválasztó (felület, visszavonás, listamód)
+- [x] 15. Swipe-értékelések mentése és bekötése az ajánlásba
+- [x] 16. Vélemények megjelenítése a receptlapon
 
 ### Ellenőrzőpont: Ízlés
-- [ ] Like/dislike után változik az ajánlási sorrend
+- [x] Like/dislike után változik az ajánlási sorrend
 
 ### 5. fázis: Fiókkezelés, jog, minőség
-- [ ] 17. Jelszócsere és fiók törlése
-- [ ] 18. Adatexport (GDPR) és adatkezelési / süti-tájékoztató oldal
-- [ ] 19. Akadálymentességi és csökkentett mozgású (reduced motion) átnézés
+- [x] 17. Jelszócsere és fiók törlése
+- [x] 18. Adatexport (GDPR) és adatkezelési / süti-tájékoztató oldal
+- [x] 19. Akadálymentességi és csökkentett mozgású (reduced motion) átnézés
 
 ### Ellenőrzőpont: Kész
-- [ ] Minden elfogadási feltétel teljesül
-- [ ] `DEPLOYMENT.md` és `COMPONENTS.md` naprakész
+- [x] Minden elfogadási feltétel teljesül
+- [x] `DEPLOYMENT.md` és `COMPONENTS.md` naprakész
 - [ ] Vizsgabemutató forgatókönyv végigpróbálva
 
 ### Később / opcionális (nincs részletezve)
@@ -131,3 +131,30 @@ Eltérések a tervtől:
 - Meglévő adatbázison: `npm run db:migrate` (most már három lépés: ajánlási mezők, fiók, kedvencek és lista).
 - Vendégmód: a `GUEST_CAN_EDIT=1` visszaengedi a közös tesztfiók szerkesztését bemutatóhoz.
 - A gyakori jelszavak tiltása helyi listával és szóalap-felismeréssel működik, külső szolgáltatás nélkül. A seed demójelszava (`SecondChef2027`) új regisztrációnál már nem lenne elfogadva, de a meglévő demófiókok belépését ez nem érinti.
+
+## Állapot: 3. fázis kész (2026-12-08)
+
+- 44/44 teszt (ebből 18 API-integrációs), típusellenőrzés és build zöld. Böngészőben végigpróbálva asztali és mobil nézetben: szerkesztés, „Elfogyott”/„Pótolva”, lejárat és megjegyzés, „Hamarosan lejár”, kerülendő alapanyag (Tojás: 59-ből 17 recept rejtve), receptablak.
+- Meglévő adatbázison: `npm run db:migrate` (negyedik lépés: `apply-pantry-details-migration.cjs`). A régi sémán kipróbálva: lefut, másodszorra nem változtat, ütköző táblánál vagy oszlopnál visszagörget és megáll.
+- Eltérések a tervtől: az „Egyéb” polc és az üres mértékegység elfogadott érték lett, hogy a régi, kategória nélküli tételek „Elfogyott” jelölésekor ne íródjon át a polcuk. A nehézség becslés (idő és lépésszám), mert az adatbázisban nincs ilyen mező.
+- Mellékjavítás: a párbeszédablakok eddig a bal felső sarokban nyíltak (a Tailwind alapstílusa nullázta a `<dialog>` margóját); a `Modal.tsx` `m-auto` osztállyal most középre teszi őket.
+- Az allergén piros kiemelése a receptablakban ritkán látszik, mert a profilban kizárt allergént tartalmazó receptek eleve nem jelennek meg; akkor jelenik meg, ha a recept más úton nyílik meg.
+
+## Állapot: 4. fázis kész (2026-12-08)
+
+- 49/49 teszt (ebből 20 API-integrációs), típusellenőrzés és build zöld. Böngészőben kipróbálva asztali és mobil nézetben: húzás egérrel, nyílbillentyűk, visszavonás, vendég-értékelés átvitele belépéskor, a nem kért receptek a lista végére kerülnek, receptablak véleményekkel és saját értékeléssel.
+- Eltérés a tervtől: az értékelések nem a `velemeny_receptrol` táblába kerültek, hanem az új `recept_ertekeles` táblába. A régi tábla egy fiókhoz és recepthez egyetlen szöveges sort enged, így a swipe felülírta volna a meglévő véleményeket. Meglévő adatbázison: `npm run db:migrate` (ötödik lépés).
+- A seed a 2–4. demófiókhoz ad néhány értékelést, hogy a kedvelési arány látsszon; az 1-es (közös bemutató) fiók rangsorát ez nem érinti.
+- Nyitott: a helyi PGlite-os fejlesztői szerveren kétszer előfordult, hogy oldalbetöltéskor az egyik `/api/chef` kérés 503-at adott (Prisma P2023). Több mint 150 próbakéréssel (párhuzamosan, belépve, szünetekkel) sem jött elő újra; valódi PostgreSQL-en érdemes figyelni.
+- Csökkentett mozgás (reduced motion): kódban kezelve (animáció nélküli váltás), böngészőben nem emulálva.
+
+## Állapot: 5. fázis kész (2026-12-08)
+
+- 53/53 teszt (ebből 24 API-integrációs), típusellenőrzés és build zöld. Sémaváltozás nem volt, migráció nem kell.
+- Fiók: jelszócsere (régi + új jelszó, a regisztráció szabályaival, a belépéssel közös zárolás), fióktörlés jelszó-megerősítéssel (minden kapcsolódó tábla egy tranzakcióban, süti törlése), JSON-adatexport. A TEST_USER_ID közös fiók jelszava nem cserélhető, a fiók nem törölhető; ehhez a GET /api/chef `account` mezője új `demo` jelzőt kapott. Böngészőben végigpróbálva: hibás és helyes jelszócsere, letöltés, törlés utáni kijelentkezés.
+- Eltérés a tervtől: a közös bemutatófiók jelszava sem cserélhető (különben bárki kizárhatná a többieket a bemutatófiókból). Jelszócsere után a többi eszköz sütije a lejáratáig érvényes marad, mert nincs szerveroldali munkamenet-tábla.
+- `#privacy` tájékoztató: tárolt adatok és céljuk, vendégmód, megőrzés, törlés, az egyetlen süti, külső szolgáltatások. Elérhető a láblécből, a regisztrációs űrlapról és a Fiókom oldalról.
+- Akadálymentesség: „Ugrás a tartalomra” link; nézetváltáskor és a tartalomjegyzékből ugráskor a fókusz a célra kerül; a receptablak fókuszt tart és visszaadja. A kiemelőszín `#bd3f29` lett (4,7:1), a paradicsomszínű sávokon világos a kis szöveg, a vendégnek írásvédett kamratételek teljes kontrasztúak, a receptablak megjegyzése sötétebb. Saját böngészős ellenőrzés (kontraszt, elérhető név, alt szöveg, címsorrend, fókuszjelzés) minden nézeten vendégként és belépve: nincs maradó hiba, csak a letiltott vezérlők halványak, ezekre a WCAG nem ír elő kontrasztot.
+- Reduced motion: a borító nem tart ki, a „kiadásod” szakasz sima, a görgetéshez kötött áttűnések kikapcsolnak; a parallaxist és a receptsort a motor eddig is kezelte. Headless Chrome emulációval mérve (1280×800): a borító 1,7 helyett 1 képernyőnyi, a kezdőlap 13,1 helyett 10,1 képernyőnyi; öt görgetési ponton egyetlen elem sem mozdul vagy tűnik át, és minden tartalom látszik.
+- Lighthouse 12 akadálymentességi pontszám a production buildön: a kezdőlapon és a Felfedezésen is 100 (mobil és asztali beállítással).
+- Nyitott: a betűtípusok a Google Fonts szervereiről töltődnek (a tájékoztató ezt leírja); saját tárhelyre költöztetésük (pl. `next/font`) adatvédelmi szempontból jobb lenne. A vizsgabemutató friss adatbázison még nincs végigpróbálva.

@@ -47,6 +47,9 @@ function jumpTo(id: string) {
   if (!target) return;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY, behavior: reduce ? "auto" : "smooth" });
+  // Keyboard and screen reader users continue from the chapter they jumped to, not from the contents list.
+  if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+  target.focus({ preventScroll: true });
 }
 
 export default function MagazineHome() {
@@ -55,6 +58,8 @@ export default function MagazineHome() {
   const [owned, setOwned] = useState<string[]>([]);
   const [ready, setReady] = useState(false);
   const [narrow, setNarrow] = useState<boolean | null>(null);
+  /** prefers-reduced-motion: no pinned scroll stretches, the issue reads as an ordinary page. */
+  const [reduced, setReduced] = useState(false);
   const [folio, setFolio] = useState("Borító");
 
   useEffect(() => {
@@ -66,6 +71,7 @@ export default function MagazineHome() {
     }
     setReady(true);
     setNarrow(window.matchMedia("(max-width: 860px)").matches);
+    setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }, []);
 
   useEffect(() => {
@@ -101,7 +107,7 @@ export default function MagazineHome() {
       cancelled = true;
       api?.destroy?.();
     };
-  }, [route, narrow]);
+  }, [route, narrow, reduced]);
 
   // The folio in the margin names the chapter on screen, like a printed running head.
   useEffect(() => {
@@ -134,7 +140,7 @@ export default function MagazineHome() {
   return (
     <div className="mag" ref={root}>
       {/* 1. Borító */}
-      <section id="borito" className="mag-cover" data-sc-act="pin" data-sc-span="1.7" data-folio="Borító">
+      <section id="borito" className="mag-cover" data-sc-act="pin" data-sc-span={reduced ? "1" : "1.7"} data-folio="Borító">
         <div className="mag-cover__stage" data-sc-stage>
           <div className="mag-cover__plate" data-sc-parallax="0.7">
             <img src={issueCover.image} alt="Szarvasgombás tagliatelle fekete szarvasgomba-forgácsokkal" fetchPriority="high" />
@@ -224,7 +230,7 @@ export default function MagazineHome() {
       </section>
 
       {/* 4. A te kiadásod (csúcspont) */}
-      <section id="kiadasod" className="mag-peak" data-sc-act={narrow ? "flow" : "pin"} data-sc-span="3.2" data-folio="A te kiadásod">
+      <section id="kiadasod" className="mag-peak" data-sc-act={narrow || reduced ? "flow" : "pin"} data-sc-span="3.2" data-folio="A te kiadásod">
         <div className="mag-peak__stage" data-sc-stage>
           <div className="mag-wrap mag-peak__grid">
             <div className="mag-peak__picker">
@@ -338,7 +344,8 @@ export default function MagazineHome() {
             <p>Second Chef · vizsgaremek, 2027 · Deme Zalán János, Kocsis Noel Kristóf, Tóth Kornél</p>
             <p>
               A recept- és tápértékadatok bemutató adatok, nem minősülnek egészségügyi tanácsnak.{" "}
-              <a href="/photo-credits.html">Fotók és források (Unsplash)</a>
+              <a href="/photo-credits.html">Fotók és források (Unsplash)</a>{" · "}
+              <a href="#privacy">Adatkezelés és sütik</a>
             </p>
           </footer>
         </div>

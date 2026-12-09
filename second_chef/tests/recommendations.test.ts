@@ -51,3 +51,36 @@ test('empty catalog and complete allergy exclusion return empty groups', () => {
   assert.deepEqual(rankRecipes([], [], null, [], targets), { recipes: [], recommendedIds: [] });
   assert.deepEqual(rankRecipes([recipe(1, [1], { allergenIds: [2] })], [1], null, [2], targets), { recipes: [], recommendedIds: [] });
 });
+test('disliked ingredients exclude recipes; no option keeps the old result', () => {
+  const candidates = [recipe(1, [1, 5]), recipe(2, [1]), recipe(3, [2])];
+  const result = rankRecipes(candidates, [1], null, [], targets, { dislikedIds: [5] });
+  assert.deepEqual(result.recipes.map(r => r.id), ['2', '3']);
+  assert.deepEqual(rankRecipes(candidates, [1], null, [], targets),
+    rankRecipes(candidates, [1], null, [], targets, {}));
+});
+test('recipes using soon-expiring pantry items win ties, after coverage', () => {
+  const candidates = [recipe(1, [1, 2]), recipe(2, [1, 3]), recipe(3, [4])];
+  const result = rankRecipes(candidates, [1, 2, 3], null, [], targets, { expiringIds: [3] });
+  assert.deepEqual(result.recipes.map(r => r.id), ['2', '1', '3']);
+  // Expiring items never outrank better coverage.
+  const coverage = rankRecipes([recipe(1, [1, 2]), recipe(2, [3, 9])], [1, 2, 3], null, [], targets, { expiringIds: [3] });
+  assert.deepEqual(coverage.recipes.map(r => r.id), ['1', '2']);
+});
+test('rejected recipes go last and are never recommended', () => {
+  const candidates = [recipe(1, [1]), recipe(2, [1, 2]), recipe(3, [9])];
+  const result = rankRecipes(candidates, [1, 2], null, [], targets, { rejectedRecipeIds: ['2'] });
+  assert.deepEqual(result.recipes.map(r => r.id), ['1', '3', '2']);
+  assert.deepEqual(result.recommendedIds, ['1']);
+});
+test('liked recipes pull similar ones forward among equal pantry matches', () => {
+  const candidates = [recipe(1, [5, 6], { type: 'Desszert' }), recipe(2, [7, 8], { type: 'Leves' }),
+    recipe(3, [5, 9], { type: 'Főétel' }), recipe(4, [7, 9], { type: 'Főétel' })];
+  const plain = rankRecipes(candidates, [], null, [], targets);
+  assert.deepEqual(plain.recipes.map(r => r.id), ['1', '2', '3', '4']);
+  const tasted = rankRecipes(candidates, [], null, [], targets, { likedRecipeIds: ['2'], rejectedRecipeIds: ['1'] });
+  // 2 is liked itself; 4 shares an ingredient with it; 3 shares one with the rejected 1, which is last.
+  assert.deepEqual(tasted.recipes.map(r => r.id), ['2', '4', '3', '1']);
+  // Taste never beats better pantry coverage.
+  const covered = rankRecipes(candidates, [9], null, [], targets, { likedRecipeIds: ['2'] });
+  assert.deepEqual(covered.recipes.slice(0, 2).map(r => r.id), ['4', '3']);
+});
