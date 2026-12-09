@@ -12,6 +12,8 @@
     "check:deployment": "node scripts/check-deployment.cjs"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-socket": "^0.3.1",
     "@heroicons/react": "^2.2.0",
     "@prisma/adapter-pg": "7.10.0",
     "@prisma/client": "7.10.0",
@@ -39,7 +41,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "19.0.7",
     "@types/react-dom": "19.0.3",
-     "dotenv": "^18.0.7",
+    "dotenv": "^18.0.7",
     "prisma": "^7.10.0",
     "tsx": "^4.23.15"
   },
