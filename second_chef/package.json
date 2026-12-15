@@ -46,10 +46,10 @@
     "tsx": "^4.23.15"
   },
   "allowScripts": {
-    "@prisma/engines@6.12.0": true,
     "bcrypt@5.1.1": true,
     "core-js@2.6.12": true,
     "esbuild@0.28.2": true,
-    "prisma@7.10.0": true
+    "prisma@7.10.0": true,
+    "@prisma/engines@7.10.0": true
   }
 }
